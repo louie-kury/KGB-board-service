@@ -1,0 +1,124 @@
+name: Spring Boot CI/CD
+
+# dev 또는 main 대상 PR이 닫히면 머지 여부를 확인한다.
+on:
+  pull_request:
+    branches: [dev, main]
+    types: [closed]
+
+permissions:
+  contents: read
+
+# 같은 대상 브랜치의 배포가 동시에 진행되지 않도록 한다.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.base.ref }}-${{ github.event.pull_request.merged }}
+  cancel-in-progress: false
+
+env:
+  JAVA_VERSION: ${{ vars.JAVA_VERSION || '17' }}
+
+jobs:
+  publish:
+    # 실제로 머지된 PR만 빌드한다.
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    # 배포 작업에 이미지 이름과 게시된 digest를 전달한다.
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+
+      - name: 테스트 및 실행 JAR 생성
+        run: bash ./gradlew clean test bootJar
+
+      # 개발 PC와 EC2에서 사용할 amd64·arm64 Linux 이미지를 함께 빌드한다.
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      # 이미지 태그에는 머지 커밋 SHA를 사용하고, 배포할 때는 digest로 이미지를 고정한다.
+      - name: Docker Hub 이미지 게시
+        id: publish
+        env:
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+          IMAGE_REPOSITORY: ${{ vars.IMAGE_REPOSITORY }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY##*/}"
+          image="${IMAGE_REPOSITORY:-$DOCKER_USERNAME/${repo,,}}"
+          printf '%s' "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+          docker buildx build --platform linux/amd64,linux/arm64 --push --build-arg "JAVA_VERSION=$JAVA_VERSION" \
+            --tag "$image:$MERGE_SHA" --metadata-file "$RUNNER_TEMP/image.json" .
+          digest=$(jq -er '."containerimage.digest"' "$RUNNER_TEMP/image.json")
+          echo "image=$image@$digest" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    # 테스트, JAR 빌드, 이미지 게시가 모두 성공해야 배포를 시작한다.
+    needs: publish
+    # dev는 개발 PC의 러너에서 실행하고, main은 GitHub 러너에서 EC2에 접속한다.
+    runs-on: ${{ github.event.pull_request.base.ref == 'dev' && 'self-hosted' || 'ubuntu-latest' }}
+    # 브랜치에 맞는 GitHub Environment에서 앱 환경변수와 배포 포트를 읽는다.
+    environment: ${{ github.event.pull_request.base.ref == 'dev' && 'development' || 'production' }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      IMAGE: ${{ needs.publish.outputs.image }}
+      SERVICE_NAME: ${{ vars.SERVICE_NAME }}
+      HOST_PORT: ${{ vars.HOST_PORT || vars.BOARD_PORT || '8080' }}
+      APP_PORT: ${{ vars.APP_PORT || '8080' }}
+      HEALTH_PATH: ${{ vars.HEALTH_PATH || '/actuator/health' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+
+      # main 배포에 사용할 EC2 호스트 키를 검증하도록 설정하고 Docker 연결을 SSH로 전환한다.
+      - name: EC2 Docker 연결 준비
+        if: github.event.pull_request.base.ref == 'main'
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          mkdir -p -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/id_deploy)
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host deploy-production\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
+            "$EC2_HOST" "$EC2_USER" >> ~/.ssh/config
+          echo 'DOCKER_HOST=ssh://deploy-production' >> "$GITHUB_ENV"
+
+      # 앱 환경 파일과 Docker 인증 정보는 임시 디렉터리에 보관하고 단계 종료 시 정리한다.
+      - name: 이미지 배포 및 상태 확인
+        env:
+          APP_ENV: ${{ secrets.APP_ENV || secrets.BOARD_ENV }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY##*/}"
+          project="${SERVICE_NAME:-${repo,,}}"
+          [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { echo 'Invalid Compose project name'; exit 1; }
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          export DOCKER_CONFIG="$work/docker"
+          mkdir "$DOCKER_CONFIG"
+          printf '%s\n' "$APP_ENV" > "$work/app.env"
+          cp deploy/compose.yaml "$work/compose.yaml"
+          printf '%s' "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+          docker compose -p "$project" -f "$work/compose.yaml" pull
+          docker compose -p "$project" -f "$work/compose.yaml" up -d --remove-orphans --wait --wait-timeout 150
