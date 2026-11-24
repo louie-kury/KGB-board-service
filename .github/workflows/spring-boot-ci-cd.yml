@@ -165,7 +165,8 @@ jobs:
               if [[ "$was_running" == true ]]; then docker start "$previous"; fi
             }
             trap rollback ERR
-            docker run -d --name "$name" --label "dev.service=$project" --restart unless-stopped \
+            # Git Bash가 컨테이너 내부의 Linux 경로를 Windows 경로로 변환하지 않게 한다.
+            MSYS2_ARG_CONV_EXCL="*" docker run -d --name "$name" --label "dev.service=$project" --restart unless-stopped \
               --env-file "$env_file" -e "SERVER_PORT=$APP_PORT" -e "DEPLOY_HEALTH_PATH=$HEALTH_PATH" \
               -p "$HOST_PORT:$APP_PORT" --health-interval 10s --health-timeout 6s \
               --health-start-period 45s --health-retries 7 \
@@ -186,7 +187,7 @@ jobs:
             fi
             trap - ERR
             if [[ -n "$previous" ]]; then docker rm "$previous"; fi
-            docker ps --filter "name=^/${name}$" --format '{{.Names}} {{.Status}} {{.Ports}}'
+            docker ps --filter "id=$(docker inspect --format '{{.Id}}' "$name")" --format '{{.Names}} {{.Status}} {{.Ports}}'
             exit 0
           fi
           # EC2 배포에 사용할 Compose 설정을 생성한다.
