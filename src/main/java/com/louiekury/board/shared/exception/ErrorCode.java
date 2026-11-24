@@ -1,0 +1,19 @@
+package com.louiekury.board.shared.exception;
+
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
+@Getter
+@RequiredArgsConstructor
+public enum ErrorCode {
+    VALIDATION_ERROR("요청 값이 올바르지 않습니다."),
+    UNAUTHORIZED("로그인이 필요합니다."),
+    ACCOUNT_UNAVAILABLE("사용할 수 없는 계정입니다."),
+    IDEMPOTENCY_CONFLICT("같은 키로 이미 다른 작성 요청을 처리했습니다."),
+    ATTACHMENT_LIMIT_EXCEEDED("첨부 가능한 파일 개수를 초과했습니다."),
+    MEDIA_NOT_READY("게시글에 첨부할 수 없는 파일입니다."),
+    MEDIA_UNAVAILABLE("미디어 연결을 처리할 수 없습니다."),
+    IDENTITY_UNAVAILABLE("회원 인증 정보를 확인할 수 없습니다.");
+
+    private final String message;
+}

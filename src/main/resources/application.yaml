@@ -1,0 +1,40 @@
+spring:
+  # 프로젝트 루트의 .env에서 접속값을 읽는다.
+  config:
+    import: "optional:file:./.env[.properties]"
+
+  application:
+    name: kgb-board
+
+  # MySQL: 게시판과 게시글을 저장하는 커뮤니티 DB.
+  datasource:
+    url: "jdbc:mysql://${DB_HOST}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:svc_community}"
+    username: "${MYSQL_USER:vet_command}"
+    password: "${MYSQL_PASSWORD}"
+
+  # JPA: 시작 시 엔티티와 MySQL 스키마가 일치하는지 확인한다.
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+
+  # MongoDB: 공용 DB 서버의 문서 데이터베이스. MONGODB_URI로 주소 전체를 지정할 수도 있다.
+  mongodb:
+    uri: "${MONGODB_URI:mongodb://${DB_HOST}:${MONGODB_PORT}/${MONGODB_DATABASE}}"
+
+  data:
+    # Redis: 비밀번호로 인증하며, REDIS_HOST를 생략하면 DB_HOST를 사용한다.
+    redis:
+      host: "${REDIS_HOST:${DB_HOST}}"
+      port: "${REDIS_PORT}"
+      password: "${REDIS_PASSWORD}"
+
+# Prometheus: 수집기가 /actuator/prometheus에서 앱 메트릭을 읽는다.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "health,prometheus"
+  metrics:
+    tags:
+      application: "${spring.application.name}"
