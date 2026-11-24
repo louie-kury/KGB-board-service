@@ -76,7 +76,6 @@ jobs:
       IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
       SERVICE_NETWORK: ${{ vars.SERVICE_NETWORK || 'kgb-services' }}
       SERVICE_NAME: ${{ vars.SERVICE_NAME }}
-      HOST_PORT: ${{ vars.HOST_PORT || vars.BOARD_PORT || '8080' }}
       APP_PORT: ${{ vars.APP_PORT || '8080' }}
       HEALTH_PATH: ${{ vars.HEALTH_PATH || '/actuator/health' }}
     steps:
@@ -170,7 +169,7 @@ jobs:
             # Git Bash가 컨테이너 내부의 Linux 경로를 Windows 경로로 변환하지 않게 한다.
             MSYS2_ARG_CONV_EXCL="*" docker run -d --name "$name" --label "dev.service=$project" --restart unless-stopped \
               --network "$SERVICE_NETWORK" --env-file "$env_file" -e "SERVER_PORT=$APP_PORT" -e "DEPLOY_HEALTH_PATH=$HEALTH_PATH" \
-              -p "$HOST_PORT:$APP_PORT" --health-interval 10s --health-timeout 6s \
+              --health-interval 10s --health-timeout 6s \
               --health-start-period 45s --health-retries 7 \
               --health-cmd 'curl -fsS --max-time 5 "http://localhost:$SERVER_PORT$DEPLOY_HEALTH_PATH" >/dev/null' "$IMAGE"
             deadline=$((SECONDS + 150))
@@ -203,8 +202,6 @@ jobs:
                   format: raw
               environment:
                 SERVER_PORT: "${APP_PORT:-8080}"
-              ports:
-                - "${HOST_PORT:-8080}:${APP_PORT:-8080}"
               healthcheck:
                 test: ["CMD", "curl", "--fail", "--silent", "--max-time", "5", "http://localhost:${APP_PORT:-8080}${HEALTH_PATH:-/actuator/health}"]
                 interval: 10s
