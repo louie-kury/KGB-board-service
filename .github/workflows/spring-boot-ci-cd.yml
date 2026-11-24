@@ -112,6 +112,8 @@ jobs:
       # 앱 환경 파일과 Docker 인증 정보는 임시 디렉터리에 보관하고 단계 종료 시 정리한다.
       - name: 이미지 배포 및 상태 확인
         env:
+          DEV_RUNNER_NAME: ${{ vars.DEV_RUNNER_NAME || 'G28' }}
+          TARGET_BRANCH: ${{ github.event.pull_request.base.ref }}
           IMAGE_REPOSITORY: ${{ vars.IMAGE_REPOSITORY }}
           APP_ENV: ${{ secrets.APP_ENV || secrets.BOARD_ENV }}
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
@@ -119,6 +121,16 @@ jobs:
         run: |
           set -euo pipefail
           repo="${GITHUB_REPOSITORY##*/}"
+          if [[ "$TARGET_BRANCH" == "dev" ]]; then
+            [[ "$RUNNER_NAME" == "$DEV_RUNNER_NAME" ]] || { echo "Expected $DEV_RUNNER_NAME, got $RUNNER_NAME"; exit 1; }
+            unset DOCKER_CONTEXT
+            if [[ "$RUNNER_OS" == "Windows" ]]; then
+              export DOCKER_HOST=npipe:////./pipe/docker_engine
+            else
+              export DOCKER_HOST=unix:///var/run/docker.sock
+            fi
+            echo "Deploying on $RUNNER_NAME using local Docker"
+          fi
           [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Missing or invalid published digest"; exit 1; }
           export IMAGE="${IMAGE_REPOSITORY:-$DOCKER_USERNAME/${repo,,}}@$IMAGE_DIGEST"
           project="${SERVICE_NAME:-${repo,,}}"
@@ -153,3 +165,4 @@ jobs:
           printf '%s' "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
           docker compose -p "$project" -f "$work/compose.yaml" pull
           docker compose -p "$project" -f "$work/compose.yaml" up -d --remove-orphans --wait --wait-timeout 150
+          docker compose -p "$project" -f "$work/compose.yaml" ps app
