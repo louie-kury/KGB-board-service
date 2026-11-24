@@ -17,6 +17,8 @@ repositories {
 
 dependencies {
     implementation platform('org.springframework.boot:spring-boot-dependencies:4.0.9')
+    implementation platform('org.springframework.cloud:spring-cloud-dependencies:2025.1.4')
+    implementation 'org.springframework.cloud:spring-cloud-starter-netflix-eureka-client'
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor platform('org.springframework.boot:spring-boot-dependencies:4.0.9')
     annotationProcessor 'org.projectlombok:lombok'

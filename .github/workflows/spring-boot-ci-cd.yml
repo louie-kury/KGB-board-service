@@ -74,6 +74,7 @@ jobs:
         shell: bash
     env:
       IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+      SERVICE_NETWORK: ${{ vars.SERVICE_NETWORK || 'kgb-services' }}
       SERVICE_NAME: ${{ vars.SERVICE_NAME }}
       HOST_PORT: ${{ vars.HOST_PORT || vars.BOARD_PORT || '8080' }}
       APP_PORT: ${{ vars.APP_PORT || '8080' }}
@@ -144,6 +145,7 @@ jobs:
           if [[ "$RUNNER_OS" == "Windows" ]]; then export DOCKER_CONFIG="$(cygpath -w "$DOCKER_CONFIG")"; fi
           printf '%s\n' "$APP_ENV" > "$work/app.env"
           printf '%s' "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+          docker network inspect "$SERVICE_NETWORK" >/dev/null 2>&1 || docker network create "$SERVICE_NETWORK" || docker network inspect "$SERVICE_NETWORK" >/dev/null
           if [[ "$TARGET_BRANCH" == "dev" ]]; then
             docker pull "$IMAGE"
             # 이 서비스가 이전에 실행한 컨테이너만 교체한다.
@@ -167,7 +169,7 @@ jobs:
             trap rollback ERR
             # Git Bash가 컨테이너 내부의 Linux 경로를 Windows 경로로 변환하지 않게 한다.
             MSYS2_ARG_CONV_EXCL="*" docker run -d --name "$name" --label "dev.service=$project" --restart unless-stopped \
-              --env-file "$env_file" -e "SERVER_PORT=$APP_PORT" -e "DEPLOY_HEALTH_PATH=$HEALTH_PATH" \
+              --network "$SERVICE_NETWORK" --env-file "$env_file" -e "SERVER_PORT=$APP_PORT" -e "DEPLOY_HEALTH_PATH=$HEALTH_PATH" \
               -p "$HOST_PORT:$APP_PORT" --health-interval 10s --health-timeout 6s \
               --health-start-period 45s --health-retries 7 \
               --health-cmd 'curl -fsS --max-time 5 "http://localhost:$SERVER_PORT$DEPLOY_HEALTH_PATH" >/dev/null' "$IMAGE"
@@ -209,6 +211,10 @@ jobs:
                 timeout: 6s
                 start_period: 45s
                 retries: 7
+          networks:
+            default:
+              external: true
+              name: ${SERVICE_NETWORK}
           COMPOSE
           docker compose -p "$project" -f "$work/compose.yaml" pull
           docker compose -p "$project" -f "$work/compose.yaml" up -d --remove-orphans --wait --wait-timeout 150

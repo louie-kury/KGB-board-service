@@ -38,3 +38,10 @@ management:
   metrics:
     tags:
       application: "${spring.application.name}"
+
+eureka:
+  client:
+    service-url:
+      defaultZone: "${EUREKA_URL:http://eureka:8761/eureka/}"
+  instance:
+    prefer-ip-address: true
