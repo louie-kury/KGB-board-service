@@ -82,15 +82,16 @@ jobs:
       # Windows에서는 시스템 Bash 대신 Git for Windows의 Bash를 우선 사용한다.
       - name: Windows 배포 셸 설정
         if: runner.os == 'Windows'
-        shell: powershell
+        shell: cmd
         run: |
-          $ErrorActionPreference = 'Stop'
-          $execPath = git --exec-path
-          if ($LASTEXITCODE -ne 0) { throw 'Git for Windows is required' }
-          $gitRoot = (Get-Item -LiteralPath $execPath).Parent.Parent.Parent.FullName
-          $bin = Join-Path $gitRoot 'bin'
-          if (!(Test-Path (Join-Path $bin 'bash.exe'))) { throw "Git Bash missing from $bin" }
-          $bin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          @echo off
+          setlocal
+          chcp 65001 >nul
+          set "GIT_BIN="
+          for /f "delims=" %%G in ('git --exec-path') do for %%B in ("%%G\..\..\..\bin") do set "GIT_BIN=%%~fB"
+          if not defined GIT_BIN exit /b 1
+          if not exist "%GIT_BIN%\bash.exe" exit /b 1
+          >>"%GITHUB_PATH%" echo(%GIT_BIN%
 
       # main 배포에 사용할 EC2 호스트 키를 검증하도록 설정하고 Docker 연결을 SSH로 전환한다.
       - name: EC2 Docker 연결 준비
