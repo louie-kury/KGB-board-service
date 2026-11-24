@@ -18,7 +18,6 @@ public class CreatePostService implements CreatePostUseCase {
 
     private final CreatePostPort createPostPort;
     private final CreatePostMediaPort createPostMediaPort;
-    private final CreatePostTransaction transaction;
 
     @Override
     public PostResult createPost(CreatePostCommand command, String authorization) {
@@ -30,7 +29,7 @@ public class CreatePostService implements CreatePostUseCase {
             }
             createPostMediaPort.createPostAttachments(authorization, command.getMediaIds());
         }
-        return transaction.createPost(command);
+        return createPostPort.createPost(command);
     }
 
     private void validate(CreatePostCommand command) {

@@ -8,7 +8,5 @@ public interface CreatePostPort {
 
     Optional<PostResult> getPreviousPost(CreatePostCommand command);
 
-    Optional<PostResult> getPreviousPostForUpdate(CreatePostCommand command);
-
     PostResult createPost(CreatePostCommand command);
 }

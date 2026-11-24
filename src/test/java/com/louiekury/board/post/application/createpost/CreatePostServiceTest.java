@@ -25,7 +25,7 @@ class CreatePostServiceTest {
 
     private final CreatePostPort posts = mock(CreatePostPort.class);
     private final CreatePostMediaPort media = mock(CreatePostMediaPort.class);
-    private final CreatePostUseCase useCase = new CreatePostService(posts, media, new CreatePostTransaction(posts));
+    private final CreatePostUseCase useCase = new CreatePostService(posts, media);
     private final AuthorResult author = AuthorResult.of("member", "집사", null);
 
     @Test
@@ -33,7 +33,6 @@ class CreatePostServiceTest {
     void createsPostWithoutMedia() {
         CreatePostCommand command = command("제목", "내용", List.of());
         PostResult saved = savedPost();
-        when(posts.getPreviousPostForUpdate(command)).thenReturn(Optional.empty());
         when(posts.createPost(command)).thenReturn(saved);
 
         PostResult result = useCase.createPost(command, "Bearer test");
