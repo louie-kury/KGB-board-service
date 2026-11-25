@@ -102,6 +102,10 @@ jobs:
               name: ${SERVICE_NETWORK}
           COMPOSE
           docker compose -p "$project" -f "$work/compose.yaml" pull
+          docker inspect eureka --format 'Registry started {{.State.StartedAt}}, networks {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}'
+          docker port eureka 8761/tcp
+          # 같은 포트를 게시 중인 Kubernetes Service가 있으면 두 대시보드를 구분한다.
+          ssh deploy-production 'if command -v k3s >/dev/null && sudo -n k3s kubectl get services -A --no-headers >/dev/null 2>&1; then sudo -n k3s kubectl get services -A -o wide | grep -w 8761 || true; fi'
           # 현재 운영 레지스트리의 등록 상태를 컨테이너 교체 전에 기록한다.
           if registry=$(docker exec eureka curl -fsS --max-time 5 -H 'Accept: application/json' http://localhost:8761/eureka/apps); then
             jq -r '[.applications.application[]? | .name as $name | .instance[]? | "\($name)=\(.status)"] | "Before deployment: \(join(", "))"' <<< "$registry"
