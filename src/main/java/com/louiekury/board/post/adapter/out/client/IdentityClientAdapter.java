@@ -45,7 +45,7 @@ class IdentityClientAdapter implements GetAuthorPort {
                 throw new BusinessException(ErrorCode.IDENTITY_UNAVAILABLE);
             }
             return AuthorResult.of(UUID.fromString(id).toString(), profile.get("nickname").asString(),
-                getMedia(profile.path("profileMedia")));
+                getMedia(profile.path("profileMedia")), actorRole(profile));
         } catch (RestClientResponseException exception) {
             switch (exception.getStatusCode().value()) {
                 case 401 -> throw new BusinessException(ErrorCode.UNAUTHORIZED);
@@ -55,6 +55,15 @@ class IdentityClientAdapter implements GetAuthorPort {
         } catch (RestClientException | IllegalArgumentException exception) {
             throw new BusinessException(ErrorCode.IDENTITY_UNAVAILABLE);
         }
+    }
+
+    private String actorRole(JsonNode profile) {
+        var type = profile.path("userType");
+        if (!type.isString()) return null;
+        return switch (type.asString()) {
+            case "CAREGIVER", "VETERINARIAN" -> type.asString();
+            default -> null;
+        };
     }
 
     private MediaReference getMedia(JsonNode media) {

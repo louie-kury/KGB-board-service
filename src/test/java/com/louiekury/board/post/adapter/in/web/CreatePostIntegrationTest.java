@@ -44,6 +44,9 @@ class CreatePostIntegrationTest {
     private static final String PENDING_MEDIA = "ea000000-0000-4000-8000-000000000002";
     private static final String BODY = "반갑습니다.";
     private static HttpServer dependencies;
+    private static final String TOPIC = "reaction-it-" + UUID.randomUUID();
+    private static final String GROUP = TOPIC + "-group";
+    @Autowired private org.springframework.kafka.config.KafkaListenerEndpointRegistry listeners;
 
     @Autowired
     private JdbcClient jdbc;
@@ -58,6 +61,8 @@ class CreatePostIntegrationTest {
 
     @DynamicPropertySource
     static void configureTestDependencies(DynamicPropertyRegistry properties) throws IOException {
+        properties.add("board.reactions.topic", () -> TOPIC);
+        properties.add("board.reactions.group", () -> GROUP);
         dependencies = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         dependencies.createContext("/api/members/me", exchange -> {
             String authorization = exchange.getRequestHeaders().getFirst("Authorization");
@@ -227,6 +232,263 @@ class CreatePostIntegrationTest {
         assertEquals(0, countPosts(title));
     }
 
+    @Test
+    void publicReadsAndOwnerMutations() throws Exception {
+        String title = newTitle();
+        var created = send("test-member", key(), payload(title, CATEGORY, List.of()));
+        assertEquals(201, created.statusCode(), created.body());
+        String id = json.readTree(created.body()).path("data").path("postId").asString();
+        var detail = call("GET", "/" + id, null, null);
+        assertEquals(200, detail.statusCode(), detail.body());
+        var data = json.readTree(detail.body()).path("data");
+        assertEquals(title, data.path("title").asString());
+        assertEquals("루이집사", data.path("author").path("nickname").asString());
+        assertTrue(data.path("likedByMe").isNull());
+        var list = call("GET", "?boardId=" + BOARD + "&categoryId=" + CATEGORY + "&size=1", null, null);
+        assertEquals(200, list.statusCode(), list.body());
+        var first = json.readTree(list.body()).path("data").path("content").get(0);
+        assertEquals(id, first.path("postId").asString());
+        assertFalse(first.has("content"));
+        assertEquals(401, call("DELETE", "/" + id, null, null).statusCode());
+        assertEquals(403, call("DELETE", "/" + id, "other-member", null).statusCode());
+        assertEquals(403, call("PATCH", "/" + id, "other-member", "{\"title\":\"x\"}").statusCode());
+        assertEquals(400, call("PATCH", "/" + id, "test-member", "{}").statusCode());
+        var changed = call("PATCH", "/" + id, "test-member", "{\"title\":\"changed\"}");
+        assertEquals(200, changed.statusCode(), changed.body());
+        var updated = json.readTree(changed.body()).path("data");
+        assertEquals("changed", updated.path("title").asString());
+        assertEquals(BODY, updated.path("content").asString());
+        assertTrue(updated.path("updatedAt").isString());
+        assertEquals(204, call("DELETE", "/" + id, "test-member", null).statusCode());
+        assertEquals(404, call("GET", "/" + id, null, null).statusCode());
+        assertEquals(404, call("PATCH", "/" + id, "test-member", "{\"content\":\"x\"}").statusCode());
+        assertEquals(400, call("GET", "?boardId=" + BOARD + "&page=-1", null, null).statusCode());
+    }
+
+    private String freshPost() throws Exception {
+        var created = send("test-member", key(), payload(newTitle(), CATEGORY, List.of()));
+        assertEquals(201, created.statusCode(), created.body());
+        return json.readTree(created.body()).path("data").path("postId").asString();
+    }
+
+    private JsonNode commentRequest(int status, String method, String path, String member, String key, String body) throws Exception {
+        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/" + path))
+            .header("Content-Type", "application/json");
+        if (member != null) builder.header("Authorization", "Bearer " + member);
+        if (key != null) builder.header("Idempotency-Key", key);
+        var response = client.send(builder.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+            : HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(status, response.statusCode(), response.body());
+        return response.body().isEmpty() ? null : json.readTree(response.body());
+    }
+
+    @Test
+    void commentAndReplyLifecycle() throws Exception {
+        String post = freshPost();
+        String list = "posts/" + post + "/comments";
+        String body = "{\"content\":\"root\"}";
+        String key = key();
+        commentRequest(401, "POST", list, null, key, body);
+        var root = commentRequest(201, "POST", list, "other-member", key, body).path("data");
+        String id = root.path("commentId").asString();
+        String item = "comments/" + id;
+        assertEquals(1, root.path("depth").asInt());
+        assertEquals(id, commentRequest(201, "POST", list, "other-member", key, body).path("data").path("commentId").asString());
+        commentRequest(409, "POST", list, "other-member", key, "{\"content\":\"different\"}");
+        commentRequest(403, "DELETE", item, "test-member", null, null);
+        commentRequest(403, "PATCH", item, "test-member", null, body);
+        assertEquals("edited", commentRequest(200, "PATCH", item, "other-member", null, "{\"content\":\"edited\"}")
+            .path("data").path("content").asString());
+        String reply = "{\"content\":\"reply\",\"parentCommentId\":\"" + id + "\"}";
+        var child = commentRequest(201, "POST", list, "test-member", key(), reply).path("data");
+        assertEquals(2, child.path("depth").asInt());
+        String childItem = "comments/" + child.path("commentId").asString();
+        commentRequest(409, "PATCH", item, "other-member", null, body);
+        commentRequest(401, "GET", item + "/replies", null, null, null);
+        assertEquals(1, commentRequest(200, "GET", item + "/replies", "other-member", null, null)
+            .path("data").path("totalElements").asInt());
+        commentRequest(200, "PATCH", childItem, "test-member", null, body);
+        commentRequest(204, "DELETE", item, "other-member", null, null);
+        var page = commentRequest(200, "GET", list, null, null, null).path("data");
+        assertEquals(1, page.path("totalElements").asInt());
+        var placeholder = page.path("content").get(0);
+        assertTrue(placeholder.path("deleted").asBoolean());
+        assertTrue(placeholder.path("author").isNull());
+        assertTrue(placeholder.path("content").isNull());
+        assertEquals(1, placeholder.path("replyCount").asInt());
+        commentRequest(204, "DELETE", childItem, "test-member", null, null);
+        assertEquals(0, commentRequest(200, "GET", list, null, null, null).path("data").path("totalElements").asInt());
+        assertEquals(2, jdbc.sql("SELECT COUNT(*) FROM outbox WHERE aggregate_uuid IN (?,?)")
+            .params(id, child.path("commentId").asString()).query(Integer.class).single());
+    }
+
+    @Test
+    void replyDepthAndPostVisibility() throws Exception {
+        String post = freshPost();
+        String list = "posts/" + post + "/comments";
+        String body = "{\"content\":\"text\"}";
+        String parent = null;
+        for (int depth = 1; depth <= 4; depth++) {
+            var node = commentRequest(201, "POST", list, "test-member", key(), body).path("data");
+            assertEquals(depth, node.path("depth").asInt());
+            parent = node.path("commentId").asString();
+            body = "{\"content\":\"next\",\"parentCommentId\":\"" + parent + "\"}";
+        }
+        commentRequest(409, "POST", list, "test-member", key(), body);
+        commentRequest(400, "POST", "posts/" + freshPost() + "/comments", "test-member", key(), body);
+        assertEquals(204, call("DELETE", "/" + post, "test-member", null).statusCode());
+        commentRequest(404, "GET", list, null, null, null);
+        commentRequest(404, "GET", "comments/" + parent + "/replies", "test-member", null, null);
+        commentRequest(404, "POST", list, "test-member", key(), body);
+    }
+    @Test
+    void concurrentCommentRetriesCreateOneRowAndOneEvent() throws Exception {
+        String post = freshPost();
+        String list = "posts/" + post + "/comments";
+        String key = key();
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/" + list))
+            .header("Authorization", "Bearer other-member").header("Idempotency-Key", key)
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString("{\"content\":\"same\"}")).build();
+        var first = client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+        var second = client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(201, first.get().statusCode(), first.get().body());
+        assertEquals(201, second.get().statusCode(), second.get().body());
+        var id = json.readTree(first.get().body()).path("data").path("commentId").asString();
+        assertEquals(id, json.readTree(second.get().body()).path("data").path("commentId").asString());
+        var page = commentRequest(200, "GET", list + "?page=0&size=1", null, null, null).path("data");
+        assertEquals(1, page.path("totalElements").asInt());
+        assertTrue(page.path("content").get(0).path("likedByMe").isNull());
+        assertEquals(1, jdbc.sql("SELECT COUNT(*) FROM outbox WHERE aggregate_uuid=?").param(id)
+            .query(Integer.class).single());
+        commentRequest(400, "POST", list, "other-member", key(), "{\"content\":\" \"}");
+        commentRequest(400, "GET", list + "?page=-1", null, null, null);
+    }
+    private void accepted(String target, String member, String key, boolean liked) throws Exception {
+        var receipt = commentRequest(202, liked ? "PUT" : "DELETE", target + "/like", member, key, null).path("data");
+        assertEquals(key, receipt.path("requestId").asString());
+        assertEquals(liked, receipt.path("requestedLiked").asBoolean());
+        assertFalse(receipt.has("likeCount"));
+    }
+
+    private void awaitOffset(org.apache.kafka.clients.admin.Admin admin, org.apache.kafka.common.TopicPartition partition,
+                             long end) throws Exception {
+        if (end == 0) return; // An empty partition has no offset to acknowledge.
+        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(45).toNanos();
+        while (System.nanoTime() < deadline) {
+            var offsets = admin.listConsumerGroupOffsets(GROUP).partitionsToOffsetAndMetadata().get();
+            var offset = offsets.get(partition);
+            if (offset != null && offset.offset() >= end) return;
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Group did not commit through " + partition + " offset " + end);
+    }
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "KAFKA_BOOTSTRAP_SERVERS", matches = ".+")
+    void kafkaReactionReplayAndRestart() throws Exception {
+        String post = "posts/" + freshPost();
+        String list = post + "/comments";
+        String root = commentRequest(201, "POST", list, "other-member", key(), "{\"content\":\"root\"}")
+            .path("data").path("commentId").asString();
+        String child = commentRequest(201, "POST", list, "other-member", key(),
+            "{\"parentCommentId\":\"" + root + "\",\"content\":\"child\"}").path("data").path("commentId").asString();
+        var targets = List.of(post, "comments/" + root, "comments/" + child);
+        var reads = List.of(post, list, "comments/" + root + "/replies");
+        var originals = new java.util.ArrayList<String>();
+        var registry = listeners;
+        var consumer = registry.getListenerContainer("reaction-batch");
+        // A receipt must be available even while the consumer is offline.
+        if (consumer != null) consumer.stop();
+        try (var admin = org.apache.kafka.clients.admin.Admin.create(java.util.Map.of(
+                "bootstrap.servers", System.getenv("KAFKA_BOOTSTRAP_SERVERS")))) {
+            for (String target : targets) {
+                String initial = key();
+                originals.add(initial);
+                commentRequest(401, "PUT", target + "/like", null, initial, null);
+                accepted(target, "test-member", initial, true);
+                accepted(target, "other-member", key(), true);
+                String cancel = key();
+                accepted(target, "test-member", cancel, false);
+                accepted(target, "test-member", initial, true);
+                accepted(target, "test-member", cancel, false);
+                accepted(target, "test-member", initial, true);
+            }
+            assertEquals(0, commentRequest(200, "GET", post, "test-member", null, null)
+                .path("data").path("likeCount").asInt());
+            var info = admin.describeTopics(List.of(TOPIC)).allTopicNames().get().get(TOPIC);
+            var partitions = new java.util.HashMap<org.apache.kafka.common.TopicPartition,org.apache.kafka.clients.admin.OffsetSpec>();
+            for (var part : info.partitions()) {
+                partitions.put(new org.apache.kafka.common.TopicPartition(TOPIC, part.partition()),
+                    org.apache.kafka.clients.admin.OffsetSpec.latest());
+            }
+            var ends = admin.listOffsets(partitions).all().get();
+            consumer.start();
+            for (int pass = 0; pass < 3; pass++) {
+                for (var e : ends.entrySet()) awaitOffset(admin,e.getKey(),e.getValue().offset());
+                for (int i = 0; i < targets.size(); i++) {
+                    for (String viewer : List.of("test-member","other-member")) {
+                        var data = commentRequest(200,"GET",reads.get(i),viewer,null,null).path("data");
+                        var row = i == 0 ? data : data.path("content").get(0);
+                        assertEquals(1,row.path("likeCount").asInt());
+                        assertEquals(viewer.equals("other-member"),row.path("likedByMe").asBoolean());
+                    }
+                }
+                if (pass == 0) {
+                    consumer.stop();
+                    // Recreate the DB-committed / Kafka-offset-uncommitted recovery position.
+                    var rewind = new java.util.HashMap<org.apache.kafka.common.TopicPartition,org.apache.kafka.clients.consumer.OffsetAndMetadata>();
+                    for (var partition : partitions.keySet())
+                        rewind.put(partition,new org.apache.kafka.clients.consumer.OffsetAndMetadata(0));
+                    admin.alterConsumerGroupOffsets(GROUP,rewind).all().get();
+                    consumer.start();
+                } else if (pass == 1) {
+                    // Old HTTP retries at NEW offsets must not undo the committed cancellation.
+                    for (int i = 0; i < targets.size(); i++) accepted(targets.get(i), "test-member", originals.get(i), true);
+                    ends = admin.listOffsets(partitions).all().get();
+                }
+            }
+            commentRequest(204, "DELETE", post, "test-member", null, null);
+            for (var target : targets) commentRequest(404,"PUT",target + "/like","test-member",key(),null);
+        } finally {
+            if (consumer != null && !consumer.isRunning()) consumer.start();
+        }
+    }
+    @Test
+    @EnabledIfEnvironmentVariable(named = "KAFKA_BOOTSTRAP_SERVERS", matches = ".+")
+    void hundredConcurrentLikesCountOnce() throws Exception {
+        String post = "posts/" + freshPost();
+        var pending = new java.util.ArrayList<CompletableFuture<HttpResponse<String>>>();
+        for (int i = 0; i < 100; i++) {
+            var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/" + post + "/like"))
+                .header("Authorization", "Bearer test-member").header("Idempotency-Key", key())
+                .PUT(HttpRequest.BodyPublishers.noBody()).build();
+            pending.add(client.sendAsync(request, HttpResponse.BodyHandlers.ofString()));
+        }
+        for (var response : pending) assertEquals(202,response.get().statusCode());
+        String reaction = "POST:" + post.substring(6) + ":" + MEMBER;
+        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(45).toNanos();
+        int processed;
+        do {
+            processed = jdbc.sql("SELECT COUNT(*) FROM reaction_request WHERE reaction_key=?").param(reaction)
+                .query(Integer.class).single();
+            if (processed == 100) break;
+            Thread.sleep(100);
+        } while (System.nanoTime() < deadline);
+        assertEquals(100,processed);
+        var row = commentRequest(200,"GET",post,"test-member",null,null).path("data");
+        assertEquals(1,row.path("likeCount").asInt());
+        assertTrue(row.path("likedByMe").asBoolean());
+    }
+    private HttpResponse<String> call(String method, String suffix, String member, String body) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/posts" + suffix))
+            .header("Content-Type", "application/json");
+        if (member != null) {
+            request.header("Authorization", "Bearer " + member);
+        }
+        return client.send(request.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+            : HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+    }
     private static void respond(HttpExchange exchange, int status, String json) throws IOException {
         try (exchange) {
             byte[] bytes = json.getBytes(StandardCharsets.UTF_8);

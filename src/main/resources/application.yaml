@@ -6,8 +6,26 @@ spring:
   application:
     name: kgb-board
 
+  kafka:
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 5000
+        linger.ms: 5
+    consumer:
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+      max-poll-records: 200
+    listener:
+      ack-mode: batch
+    bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:${DB_HOST}:9092}"
+
   # MySQL: 게시판과 게시글을 저장하는 커뮤니티 DB.
   datasource:
+    hikari:
+      data-source-properties:
+        rewriteBatchedStatements: true
     url: "jdbc:mysql://${DB_HOST}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:svc_community}"
     username: "${MYSQL_USER:vet_command}"
     password: "${MYSQL_PASSWORD}"

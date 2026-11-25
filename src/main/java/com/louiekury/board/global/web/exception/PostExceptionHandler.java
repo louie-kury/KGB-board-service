@@ -11,19 +11,20 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = PostController.class)
+@RestControllerAdvice(assignableTypes = {PostController.class, com.louiekury.board.comment.CommentController.class, com.louiekury.board.reaction.ReactionController.class})
 public class PostExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiResponse<Void>> handleBusinessException(BusinessException exception) {
         ErrorCode code = exception.getErrorCode();
         HttpStatus status = switch (code) {
-            case VALIDATION_ERROR -> HttpStatus.BAD_REQUEST;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case INVALID_PARENT, EMPTY_UPDATE, INVALID_FILTER, VALIDATION_ERROR -> HttpStatus.BAD_REQUEST;
             case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
-            case ACCOUNT_UNAVAILABLE -> HttpStatus.FORBIDDEN;
-            case IDEMPOTENCY_CONFLICT, MEDIA_NOT_READY -> HttpStatus.CONFLICT;
+            case FORBIDDEN, ACCOUNT_UNAVAILABLE -> HttpStatus.FORBIDDEN;
+            case COMMENT_HAS_REPLIES, COMMENT_DEPTH_EXCEEDED, IDEMPOTENCY_CONFLICT, MEDIA_NOT_READY -> HttpStatus.CONFLICT;
             case ATTACHMENT_LIMIT_EXCEEDED -> HttpStatus.UNPROCESSABLE_CONTENT;
-            case MEDIA_UNAVAILABLE, IDENTITY_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+            case REACTION_UNAVAILABLE, MEDIA_UNAVAILABLE, IDENTITY_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
         return ResponseEntity.status(status).body(ApiResponse.error(code.name(), code.getMessage()));
     }
