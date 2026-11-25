@@ -59,7 +59,18 @@ management:
 
 eureka:
   client:
+    # 시작 시 이 인스턴스를 spring.application.name(kgb-board)으로 등록한다.
+    # 이후 주기적으로 하트비트를 보내 Eureka 서버의 등록을 갱신한다.
+    register-with-eureka: true
+    # Eureka에서 다른 서비스의 인스턴스 목록을 주기적으로 받아 로컬에 캐시한다.
+    # board-service가 서비스 이름으로 다른 서비스를 찾을 때 이 목록을 사용한다.
+    fetch-registry: true
     service-url:
+      # 등록, 하트비트 전송, 인스턴스 목록 조회에 사용할 Eureka 서버 주소다.
+      # 기본값의 eureka는 같은 Docker 네트워크에서 접근할 수 있는 서버 이름이다.
+      # 앱과 Eureka를 호스트에서 직접 실행하면 EUREKA_URL=http://localhost:8761/eureka/ 로 지정한다.
       defaultZone: "${EUREKA_URL:http://eureka:8761/eureka/}"
   instance:
+    # Eureka에 이 인스턴스의 접속 주소를 알릴 때 호스트 이름보다 IP 주소를 우선한다.
+    # Docker 배포 시 게이트웨이는 등록된 컨테이너 IP와 앱 포트로 요청을 전달한다.
     prefer-ip-address: true
