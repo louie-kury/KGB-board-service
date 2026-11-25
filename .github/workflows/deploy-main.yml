@@ -32,7 +32,7 @@ jobs:
         shell: bash
     env:
       IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
-      SERVICE_NETWORK: ${{ vars.SERVICE_NETWORK || 'kgb-services' }}
+      SERVICE_NETWORK: kgb-services
       SERVICE_NAME: ${{ vars.SERVICE_NAME }}
       APP_PORT: ${{ vars.APP_PORT || '8080' }}
       HEALTH_PATH: ${{ vars.HEALTH_PATH || '/actuator/health' }}
@@ -81,6 +81,9 @@ jobs:
             app:
               image: ${IMAGE:?IMAGE is required}
               restart: unless-stopped
+              networks:
+                default:
+                  aliases: [kgb-board]
               env_file:
                 - path: ./app.env
                   format: raw
