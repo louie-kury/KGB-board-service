@@ -32,7 +32,7 @@ jobs:
         shell: bash
     env:
       IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
-      SERVICE_NETWORK: ${{ vars.SERVICE_NETWORK || 'kgb-services' }}
+      SERVICE_NETWORK: kgb-services
       SERVICE_NAME: ${{ vars.SERVICE_NAME }}
       APP_PORT: ${{ vars.APP_PORT || '8080' }}
       HEALTH_PATH: ${{ vars.HEALTH_PATH || '/actuator/health' }}
@@ -105,7 +105,7 @@ jobs:
           trap rollback ERR
           # Git Bash가 컨테이너 내부의 Linux 경로를 Windows 경로로 변환하지 않게 한다.
           MSYS2_ARG_CONV_EXCL="*" docker run -d --name "$name" --label "dev.service=$project" --restart unless-stopped \
-            --network "$SERVICE_NETWORK" --env-file "$env_file" -e "SERVER_PORT=$APP_PORT" -e "DEPLOY_HEALTH_PATH=$HEALTH_PATH" \
+            --network "$SERVICE_NETWORK" --network-alias kgb-board --env-file "$env_file" -e "SERVER_PORT=$APP_PORT" -e "DEPLOY_HEALTH_PATH=$HEALTH_PATH" \
             --health-interval 10s --health-timeout 6s \
             --health-start-period 45s --health-retries 7 \
             --health-cmd 'curl -fsS --max-time 5 "http://localhost:$SERVER_PORT$DEPLOY_HEALTH_PATH" >/dev/null' "$IMAGE"
@@ -126,3 +126,6 @@ jobs:
           trap - ERR
           if [[ -n "$previous" ]]; then docker rm "$previous"; fi
           docker ps --filter "id=$(docker inspect --format '{{.Id}}' "$name")" --format '{{.Names}} {{.Status}} {{.Ports}}'
+          container="$name"
+          MSYS2_ARG_CONV_EXCL="*" docker exec "$container" curl -fsS --max-time 5 --retry 18 --retry-delay 5 --retry-all-errors -o /dev/null http://eureka:8761/eureka/apps/KGB-BOARD
+          MSYS2_ARG_CONV_EXCL="*" docker exec "$container" curl -fsS --max-time 8 --retry 18 --retry-delay 5 --retry-all-errors -o /dev/null http://gateway:8000/kgb-board/actuator/health
