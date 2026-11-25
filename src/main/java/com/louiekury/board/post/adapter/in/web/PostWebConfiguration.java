@@ -13,6 +13,6 @@ class PostWebConfiguration implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(interceptor).addPathPatterns("/api/posts");
+        registry.addInterceptor(interceptor).addPathPatterns("/api/posts", "/api/posts/*");
     }
 }

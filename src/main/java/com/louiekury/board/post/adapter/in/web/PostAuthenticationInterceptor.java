@@ -17,7 +17,7 @@ class PostAuthenticationInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        if ("POST".equals(request.getMethod())) {
+        if ("POST".equals(request.getMethod()) || request.getHeader(HttpHeaders.AUTHORIZATION) != null) {
             request.setAttribute(AUTHOR_ATTRIBUTE, getAuthorPort.getAuthor(request.getHeader(HttpHeaders.AUTHORIZATION)));
         }
         return true;

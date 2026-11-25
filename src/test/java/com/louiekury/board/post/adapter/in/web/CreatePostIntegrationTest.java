@@ -227,6 +227,38 @@ class CreatePostIntegrationTest {
         assertEquals(0, countPosts(title));
     }
 
+    @Test
+    void publicReads() throws Exception {
+        String title = newTitle();
+        var created = send("test-member", key(), payload(title, CATEGORY, List.of()));
+        assertEquals(201, created.statusCode(), created.body());
+        String id = json.readTree(created.body()).path("data").path("postId").asString();
+        var detail = call("GET", "/" + id, null, null);
+        assertEquals(200, detail.statusCode(), detail.body());
+        var data = json.readTree(detail.body()).path("data");
+        assertEquals(title, data.path("title").asString());
+        assertEquals("루이집사", data.path("author").path("nickname").asString());
+        assertTrue(data.path("likedByMe").isNull());
+        var list = call("GET", "?boardId=" + BOARD + "&categoryId=" + CATEGORY + "&size=1", null, null);
+        assertEquals(200, list.statusCode(), list.body());
+        var first = json.readTree(list.body()).path("data").path("content").get(0);
+        assertEquals(id, first.path("postId").asString());
+        assertFalse(first.has("content"));
+        assertEquals(400, call("GET", "?boardId=" + BOARD + "&page=-1", null, null).statusCode());
+        var invalidPage = call("GET", "?boardId=" + BOARD + "&page=abc", null, null);
+        assertEquals(400, invalidPage.statusCode(), invalidPage.body());
+        assertEquals("INVALID_FILTER", json.readTree(invalidPage.body()).path("code").asString());
+    }
+
+    private HttpResponse<String> call(String method, String suffix, String member, String body) throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/posts" + suffix))
+            .header("Content-Type", "application/json");
+        if (member != null) {
+            request.header("Authorization", "Bearer " + member);
+        }
+        return client.send(request.method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+            : HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
+    }
     private static void respond(HttpExchange exchange, int status, String json) throws IOException {
         try (exchange) {
             byte[] bytes = json.getBytes(StandardCharsets.UTF_8);

@@ -6,6 +6,8 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum ErrorCode {
+    INVALID_FILTER("조회 조건이 올바르지 않습니다."),
+    NOT_FOUND("게시글 또는 조회 대상을 찾을 수 없습니다."),
     VALIDATION_ERROR("요청 값이 올바르지 않습니다."),
     UNAUTHORIZED("로그인이 필요합니다."),
     ACCOUNT_UNAVAILABLE("사용할 수 없는 계정입니다."),

@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 class PostPersistenceAdapter implements CreatePostPort {
 
     private final JdbcTemplate jdbc;
+    private final tools.jackson.databind.ObjectMapper json;
 
     @Override
     public Optional<PostResult> getPreviousPost(CreatePostCommand command) {
@@ -33,12 +34,12 @@ class PostPersistenceAdapter implements CreatePostPort {
         String id = postId(command);
         // A concurrent retry waits on the existing unique post UUID without changing its contents.
         jdbc.update("""
-            INSERT INTO post (uuid, board_id, category_id, author_uuid, title, content, created_at)
-            SELECT ?, b.id, c.id, ?, ?, ?, UTC_TIMESTAMP()
+            INSERT INTO post (uuid, board_id, category_id, author_uuid, author_profile, title, content, created_at)
+            SELECT ?, b.id, c.id, ?, ?, ?, ?, UTC_TIMESTAMP()
             FROM board b CROSS JOIN category c
             WHERE b.uuid = BINARY ? AND c.uuid = BINARY ?
             ON DUPLICATE KEY UPDATE uuid = post.uuid
-            """, id, command.getAuthor().getMemberId(), command.getTitle(), command.getContent(),
+            """, id, command.getAuthor().getMemberId(), json.writeValueAsString(command.getAuthor()), command.getTitle(), command.getContent(),
             command.getBoardId(), command.getCategoryId());
         return findMatchingPost(command, id)
             .orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_ERROR));
