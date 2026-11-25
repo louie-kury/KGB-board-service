@@ -79,11 +79,12 @@ jobs:
           cat > "$work/compose.yaml" <<'COMPOSE'
           services:
             app:
+              container_name: board-service
               image: ${IMAGE:?IMAGE is required}
               restart: unless-stopped
               networks:
                 default:
-                  aliases: [kgb-board]
+                  aliases: [board-service, kgb-board]
               env_file:
                 - path: ./app.env
                   format: raw
