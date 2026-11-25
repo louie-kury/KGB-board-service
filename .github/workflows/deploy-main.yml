@@ -1,0 +1,102 @@
+name: Board CI/CD (main)
+
+on:
+  pull_request:
+    branches: [main]
+    types: [closed]
+
+permissions:
+  contents: read
+
+# 같은 대상 브랜치의 배포가 동시에 진행되지 않도록 한다.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.base.ref }}-${{ github.event.pull_request.merged }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # 실제로 머지된 PR만 빌드한다.
+    if: github.event.pull_request.merged == true
+    uses: ./.github/workflows/publish-image.yml
+    secrets:
+      DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+      DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+
+  deploy:
+    # 테스트, JAR 빌드, 이미지 게시가 모두 성공해야 배포를 시작한다.
+    needs: publish
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        shell: bash
+    env:
+      IMAGE_DIGEST: ${{ needs.publish.outputs.digest }}
+      SERVICE_NETWORK: ${{ vars.SERVICE_NETWORK || 'kgb-services' }}
+      SERVICE_NAME: ${{ vars.SERVICE_NAME }}
+      APP_PORT: ${{ vars.APP_PORT || '8080' }}
+      HEALTH_PATH: ${{ vars.HEALTH_PATH || '/actuator/health' }}
+    steps:
+      # main 배포에 사용할 EC2 호스트 키를 검증하도록 설정하고 Docker 연결을 SSH로 전환한다.
+      - name: EC2 Docker 연결 준비
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          mkdir -p -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/id_deploy)
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host deploy-production\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
+            "$EC2_HOST" "$EC2_USER" >> ~/.ssh/config
+          echo 'DOCKER_HOST=ssh://deploy-production' >> "$GITHUB_ENV"
+
+      # 앱 환경 파일과 Docker 인증 정보는 임시 디렉터리에 보관하고 단계 종료 시 정리한다.
+      - name: 이미지 배포 및 상태 확인
+        env:
+          IMAGE_REPOSITORY: ${{ vars.IMAGE_REPOSITORY }}
+          APP_ENV: ${{ secrets.APP_ENV || secrets.BOARD_ENV }}
+          DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY##*/}"
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Missing or invalid published digest"; exit 1; }
+          export IMAGE="${IMAGE_REPOSITORY:-$DOCKER_USERNAME/${repo,,}}@$IMAGE_DIGEST"
+          project="${SERVICE_NAME:-${repo,,}}"
+          [[ "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]] || { echo 'Invalid Compose project name'; exit 1; }
+          umask 077
+          work=$(mktemp -d)
+          trap 'rm -rf -- "$work"' EXIT
+          export DOCKER_CONFIG="$work/docker"
+          mkdir "$DOCKER_CONFIG"
+          printf '%s\n' "$APP_ENV" > "$work/app.env"
+          printf '%s' "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
+          docker network inspect "$SERVICE_NETWORK" >/dev/null 2>&1 || docker network create "$SERVICE_NETWORK" || docker network inspect "$SERVICE_NETWORK" >/dev/null
+          # EC2 배포에 사용할 Compose 설정을 생성한다.
+          cat > "$work/compose.yaml" <<'COMPOSE'
+          services:
+            app:
+              image: ${IMAGE:?IMAGE is required}
+              restart: unless-stopped
+              env_file:
+                - path: ./app.env
+                  format: raw
+              environment:
+                SERVER_PORT: "${APP_PORT:-8080}"
+              healthcheck:
+                test: ["CMD", "curl", "--fail", "--silent", "--max-time", "5", "http://localhost:${APP_PORT:-8080}${HEALTH_PATH:-/actuator/health}"]
+                interval: 10s
+                timeout: 6s
+                start_period: 45s
+                retries: 7
+          networks:
+            default:
+              external: true
+              name: ${SERVICE_NETWORK}
+          COMPOSE
+          docker compose -p "$project" -f "$work/compose.yaml" pull
+          docker compose -p "$project" -f "$work/compose.yaml" up -d --remove-orphans --wait --wait-timeout 150
+          docker compose -p "$project" -f "$work/compose.yaml" ps app
