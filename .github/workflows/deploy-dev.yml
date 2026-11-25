@@ -126,3 +126,6 @@ jobs:
           trap - ERR
           if [[ -n "$previous" ]]; then docker rm "$previous"; fi
           docker ps --filter "id=$(docker inspect --format '{{.Id}}' "$name")" --format '{{.Names}} {{.Status}} {{.Ports}}'
+          container="$name"
+          MSYS2_ARG_CONV_EXCL="*" docker exec "$container" curl -fsS --max-time 5 --retry 18 --retry-delay 5 --retry-all-errors -o /dev/null http://eureka:8761/eureka/apps/KGB-BOARD
+          MSYS2_ARG_CONV_EXCL="*" docker exec "$container" curl -fsS --max-time 8 --retry 18 --retry-delay 5 --retry-all-errors -o /dev/null http://gateway:8000/kgb-board/actuator/health
