@@ -7,7 +7,12 @@ import com.louiekury.board.post.application.port.out.CreatePostPort;
 import com.louiekury.board.shared.exception.BusinessException;
 import com.louiekury.board.shared.exception.ErrorCode;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
+import com.louiekury.board.post.application.model.AuthorResult;
+import com.louiekury.board.global.persistence.AuthorProfileSnapshot;
+import com.louiekury.board.board.adapter.out.persistence.QBoardJpaEntity;
+import com.querydsl.jpa.JPQLTemplates;
+import com.querydsl.jpa.impl.JPAQuery;
+import jakarta.persistence.EntityManager;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
@@ -21,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 class PostPersistenceAdapter implements CreatePostPort {
 
     private final JdbcTemplate jdbc;
+    private final EntityManager em;
     private final tools.jackson.databind.ObjectMapper json;
 
     @Override
@@ -34,41 +40,50 @@ class PostPersistenceAdapter implements CreatePostPort {
         String id = postId(command);
         // A concurrent retry waits on the existing unique post UUID without changing its contents.
         jdbc.update("""
-            INSERT INTO post (uuid, board_id, category_id, author_uuid, author_profile, title, content, created_at)
-            SELECT ?, b.id, c.id, ?, ?, ?, ?, UTC_TIMESTAMP()
+            INSERT INTO post (uuid, board_id, category_id, author_uuid, author_profile, title, content, creation_snapshot, created_at)
+            SELECT ?, b.id, c.id, ?, ?, ?, ?, JSON_OBJECT('title', ?, 'content', ?, 'category', c.name), UTC_TIMESTAMP()
             FROM board b CROSS JOIN category c
             WHERE b.uuid = BINARY ? AND c.uuid = BINARY ?
             ON DUPLICATE KEY UPDATE uuid = post.uuid
             """, id, command.getAuthor().getMemberId(), json.writeValueAsString(command.getAuthor()), command.getTitle(), command.getContent(),
-            command.getBoardId(), command.getCategoryId());
+            command.getTitle(), command.getContent(), command.getBoardId(), command.getCategoryId());
         return findMatchingPost(command, id)
             .orElseThrow(() -> new BusinessException(ErrorCode.VALIDATION_ERROR));
     }
 
     private Optional<PostResult> findMatchingPost(CreatePostCommand command, String id) {
-        return jdbc.query("""
-            SELECT b.uuid AS board_uuid, c.uuid AS category_uuid, c.name, p.title, p.content, p.created_at,
-                   p.deleted_at, p.author_uuid
-            FROM post p JOIN board b ON b.id = p.board_id JOIN category c ON c.id = p.category_id
-            WHERE p.uuid = ?
-            """, row -> {
-                if (!row.next()) {
-                    return Optional.empty();
-                }
-                if (!command.getAuthor().getMemberId().equals(row.getString("author_uuid"))
-                    || !command.getBoardId().equals(row.getString("board_uuid"))
-                    || !command.getCategoryId().equals(row.getString("category_uuid"))
-                    || !command.getTitle().equals(row.getString("title"))
-                    || !command.getContent().equals(row.getString("content"))
-                    || !command.getMediaIds().isEmpty() || row.getTimestamp("deleted_at") != null) {
-                    throw new BusinessException(ErrorCode.IDEMPOTENCY_CONFLICT);
-                }
-                var category = CategoryResult.of(row.getString("category_uuid"), row.getString("name"));
-                var created = row.getObject("created_at", LocalDateTime.class).atOffset(ZoneOffset.UTC);
-                return Optional.of(PostResult.of(id, command.getBoardId(), category, command.getTitle(),
-                    command.getContent(), command.getAuthor(), created));
-            }, id);
+        var post = QPostJpaEntity.postJpaEntity;
+        var board = QBoardJpaEntity.boardJpaEntity;
+        var category = QCategoryJpaEntity.categoryJpaEntity;
+        var row = new JPAQuery<>(em, JPQLTemplates.DEFAULT)
+            .select(board.uuid, category.uuid, category.name, post.title, post.content, post.creationSnapshot,
+                post.authorUuid, post.authorProfile, post.createdAt, post.deletedAt)
+            .from(post).join(board).on(board.id.eq(post.boardId))
+            .join(category).on(category.id.eq(post.categoryId))
+            .where(post.uuid.eq(id)).fetchOne();
+        if (row == null) {
+            return Optional.empty();
+        }
+        // 작성 후 제목이나 본문이 바뀌어도 최초 요청을 식별할 수 있도록 작성 시점의 값과 비교한다.
+        String snapshot = row.get(post.creationSnapshot);
+        var original = snapshot == null
+            ? new CreationSnapshot(row.get(post.title), row.get(post.content), row.get(category.name))
+            : json.readValue(snapshot, CreationSnapshot.class);
+        if (!command.getAuthor().getMemberId().equals(row.get(post.authorUuid))
+                || !command.getBoardId().equals(row.get(board.uuid))
+                || !command.getCategoryId().equals(row.get(category.uuid))
+                || !command.getTitle().equals(original.title()) || !command.getContent().equals(original.content())
+                || !command.getMediaIds().isEmpty() || row.get(post.deletedAt) != null) {
+            throw new BusinessException(ErrorCode.IDEMPOTENCY_CONFLICT);
+        }
+        String profile = row.get(post.authorProfile);
+        AuthorResult author = AuthorProfileSnapshot.read(json, profile, row.get(post.authorUuid));
+        return Optional.of(PostResult.of(id, command.getBoardId(),
+            CategoryResult.of(command.getCategoryId(), original.category()), original.title(), original.content(),
+            author, row.get(post.createdAt).atOffset(ZoneOffset.UTC)));
     }
+
+    private record CreationSnapshot(String title, String content, String category) {}
 
     private static String postId(CreatePostCommand command) {
         String name = command.getAuthor().getMemberId() + ":" + command.getKey();

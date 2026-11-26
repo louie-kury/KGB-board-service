@@ -4,7 +4,8 @@ import com.louiekury.board.board.application.createboard.BoardConflictException;
 import com.louiekury.board.board.application.createboard.CreateBoardUseCase;
 import com.louiekury.board.board.application.manageboard.BoardInUseException;
 import com.louiekury.board.board.application.manageboard.BoardNotFoundException;
-import com.louiekury.board.board.application.manageboard.ManageBoardUseCase;
+import com.louiekury.board.board.application.updateboard.UpdateBoardUseCase;
+import com.louiekury.board.board.application.deleteboard.DeleteBoardUseCase;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 @EnabledIfEnvironmentVariable(named = "BOARD_TEST_MYSQL_URL", matches = ".+")
 class ManageBoardIntegrationTest {
     @Autowired private CreateBoardUseCase create;
-    @Autowired private ManageBoardUseCase manage;
+    @Autowired private UpdateBoardUseCase updateBoard;
+    @Autowired private DeleteBoardUseCase deleteBoard;
     @Autowired private JdbcClient jdbc;
 
     @DynamicPropertySource
@@ -40,8 +42,8 @@ class ManageBoardIntegrationTest {
         UUID board = create.createBoard(prefix).getBoardId();
         UUID other = create.createBoard(prefix + "-other").getBoardId();
         try {
-            manage.rename(board, prefix + "-new");
-            assertThrows(BoardConflictException.class, () -> manage.rename(board, prefix + "-other"));
+            updateBoard.updateBoard(board, prefix + "-new");
+            assertThrows(BoardConflictException.class, () -> updateBoard.updateBoard(board, prefix + "-other"));
             assertEquals(prefix + "-new", jdbc.sql("SELECT name FROM board WHERE uuid=?")
                 .param(board.toString()).query(String.class).single());
             jdbc.sql("INSERT INTO category(uuid,name) VALUES (?,?)").params(prefix, prefix).update();
@@ -50,12 +52,12 @@ class ManageBoardIntegrationTest {
                 SELECT ?, b.id, c.id, ?, '제목', '내용', NOW() FROM board b, category c
                 WHERE b.uuid=? AND c.uuid=?
                 """).params(prefix, prefix, board.toString(), prefix).update();
-            assertThrows(BoardInUseException.class, () -> manage.delete(board));
+            assertThrows(BoardInUseException.class, () -> deleteBoard.deleteBoard(board));
             assertEquals(1, jdbc.sql("SELECT COUNT(*) FROM post WHERE uuid=?")
                 .param(prefix).query(Integer.class).single());
-            manage.delete(other);
-            assertThrows(BoardNotFoundException.class, () -> manage.delete(other));
-            assertThrows(BoardNotFoundException.class, () -> manage.rename(other, prefix));
+            deleteBoard.deleteBoard(other);
+            assertThrows(BoardNotFoundException.class, () -> deleteBoard.deleteBoard(other));
+            assertThrows(BoardNotFoundException.class, () -> updateBoard.updateBoard(other, prefix));
         } finally {
             jdbc.sql("DELETE FROM post WHERE uuid=?").param(prefix).update();
             jdbc.sql("DELETE FROM category WHERE uuid=?").param(prefix).update();

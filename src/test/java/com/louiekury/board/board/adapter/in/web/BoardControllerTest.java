@@ -4,7 +4,8 @@ import com.louiekury.board.board.application.createboard.BoardConflictException;
 import com.louiekury.board.board.application.createboard.CreateBoardService;
 import com.louiekury.board.board.application.getboards.GetBoardsService;
 import com.louiekury.board.board.application.manageboard.BoardInUseException;
-import com.louiekury.board.board.application.manageboard.ManageBoardService;
+import com.louiekury.board.board.application.updateboard.UpdateBoardService;
+import com.louiekury.board.board.application.deleteboard.DeleteBoardService;
 import com.louiekury.board.board.application.port.out.CreateBoardPort;
 import com.louiekury.board.board.application.port.out.GetBoardPort;
 import com.louiekury.board.board.application.port.out.ManageBoardPort;
@@ -40,7 +41,7 @@ class BoardControllerTest {
     private final ManageBoardPort managePort = mock(ManageBoardPort.class);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
         new BoardController(new BoardWebAdapter(new GetBoardsService(port), new CreateBoardService(createPort),
-            new ManageBoardService(managePort))))
+            new UpdateBoardService(managePort), new DeleteBoardService(managePort))))
         .setControllerAdvice(new BoardExceptionHandler()).build();
 
     @Test
