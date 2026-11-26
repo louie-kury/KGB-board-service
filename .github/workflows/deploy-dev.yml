@@ -96,6 +96,19 @@ jobs:
           name="$project-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           env_file="$work/app.env"
           if [[ "$RUNNER_OS" == "Windows" ]]; then env_file="$(cygpath -w "$env_file")"; fi
+          # 기존 컨테이너를 중지하기 전에 새 이미지가 요구하는 스키마와 백필 상태를 검사한다.
+          docker run --rm -i --network "$SERVICE_NETWORK" --env-file "$env_file" --entrypoint sh mysql:8.4 -ec '
+            export MYSQL_PWD="$MYSQL_PASSWORD"
+            exec mysql --connect-timeout=8 --host="$DB_HOST" --port="${MYSQL_PORT:-3306}" \
+              --user="${MYSQL_USER:-vet_command}" --database="${MYSQL_DATABASE:-svc_community}" --batch --skip-column-names
+          ' >"$work/schema-status" <<'SQL'
+          SELECT author_profile, creation_snapshot FROM post LIMIT 0;
+          SELECT author_profile, creation_hash FROM post_comment LIMIT 0;
+          SELECT batch_id FROM reaction_request LIMIT 0;
+          SELECT post_uuid, view_count FROM post_view_count LIMIT 0;
+          SELECT IF(EXISTS (SELECT 1 FROM post WHERE creation_snapshot IS NULL), 'incomplete', 'ready');
+          SQL
+          if ! grep -qx ready "$work/schema-status"; then echo "Community DB snapshot backfill is incomplete"; exit 1; fi
           was_running=false
           if [[ -n "$previous" ]]; then
             was_running=$(docker inspect --format '{{.State.Running}}' "$previous")

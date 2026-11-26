@@ -1,6 +1,6 @@
 package com.louiekury.board.board.adapter.in.web;
 
-import com.louiekury.board.board.adapter.in.web.dto.request.BoardNameRequest;
+import com.louiekury.board.board.adapter.in.web.dto.request.BoardNameRequestDto;
 import com.louiekury.board.board.adapter.in.web.dto.response.BoardResponseDto;
 import com.louiekury.board.global.web.response.ApiResponse;
 import jakarta.validation.Valid;
@@ -29,14 +29,14 @@ public class BoardController {
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<BoardResponseDto>> createBoard(@Valid @RequestBody BoardNameRequest request) {
-        return boardWebAdapter.createBoard(request.name());
+    public ResponseEntity<ApiResponse<BoardResponseDto>> createBoard(@Valid @RequestBody BoardNameRequestDto request) {
+        return boardWebAdapter.createBoard(request);
     }
 
     @PatchMapping("/{boardId}")
-    public ResponseEntity<ApiResponse<BoardResponseDto>> renameBoard(
-        @PathVariable("boardId") UUID boardId, @Valid @RequestBody BoardNameRequest request) {
-        return boardWebAdapter.renameBoard(boardId, request.name());
+    public ResponseEntity<ApiResponse<BoardResponseDto>> updateBoard(
+        @PathVariable("boardId") UUID boardId, @Valid @RequestBody BoardNameRequestDto request) {
+        return boardWebAdapter.updateBoard(boardId, request);
     }
 
     @DeleteMapping("/{boardId}")

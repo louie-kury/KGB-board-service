@@ -18,7 +18,7 @@ import lombok.NoArgsConstructor;
     @UniqueConstraint(name = "uk_board_name", columnNames = "name")
 })
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-class BoardJpaEntity {
+public class BoardJpaEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;

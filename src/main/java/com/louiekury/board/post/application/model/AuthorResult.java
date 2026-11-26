@@ -10,11 +10,15 @@ import lombok.RequiredArgsConstructor;
 @Builder(access = AccessLevel.PRIVATE)
 public class AuthorResult {
 
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @Getter(AccessLevel.NONE)
     private final String actorRole;
     private final String memberId;
     private final String nickname;
     private final MediaReference profileMedia;
+
+    public String actorRole() {
+        return actorRole;
+    }
 
     public static AuthorResult of(String memberId, String nickname, MediaReference profileMedia) {
         return of(memberId, nickname, profileMedia, null);

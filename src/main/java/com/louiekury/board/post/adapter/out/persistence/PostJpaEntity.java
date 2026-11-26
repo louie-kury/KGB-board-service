@@ -1,12 +1,12 @@
 package com.louiekury.board.post.adapter.out.persistence;
 
+import com.louiekury.board.global.persistence.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -15,7 +15,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(name = "post")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-class PostJpaEntity {
+public class PostJpaEntity extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,17 +39,19 @@ class PostJpaEntity {
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
 
-    @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt;
+    @Column(columnDefinition = "json")
+    private String authorProfile;
 
-    PostJpaEntity(String uuid, long boardId, long categoryId, String authorUuid, String title,
-                  String content, LocalDateTime createdAt) {
-        this.uuid = uuid;
-        this.boardId = boardId;
-        this.categoryId = categoryId;
-        this.authorUuid = authorUuid;
-        this.title = title;
-        this.content = content;
-        this.createdAt = createdAt;
+    @Column(name = "creation_snapshot", columnDefinition = "json", updatable = false)
+    private String creationSnapshot;
+
+    void update(String title, String content) {
+        if (title != null) {
+            this.title = title;
+        }
+        if (content != null) {
+            this.content = content;
+        }
+        markEdited();
     }
 }

@@ -33,6 +33,9 @@ dependencies {
     // 데이터 저장소
     // JPA와 Hibernate로 게시판 엔티티를 저장하고 조회한다.
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'com.querydsl:querydsl-jpa:5.1.0:jakarta'
+    annotationProcessor 'com.querydsl:querydsl-apt:5.1.0:jakarta'
+    annotationProcessor 'jakarta.persistence:jakarta.persistence-api'
     // 실행 시 JDBC로 MySQL에 연결하는 드라이버를 제공한다.
     runtimeOnly 'com.mysql:mysql-connector-j'
     // MongoDB 문서 조회와 저장을 위한 Spring Data 연동을 제공한다.

@@ -11,7 +11,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-@RestControllerAdvice(assignableTypes = {PostController.class, com.louiekury.board.comment.CommentController.class, com.louiekury.board.reaction.ReactionController.class})
+@RestControllerAdvice(assignableTypes = {PostController.class, com.louiekury.board.comment.adapter.in.web.CommentController.class, com.louiekury.board.reaction.adapter.in.web.ReactionController.class})
 public class PostExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)

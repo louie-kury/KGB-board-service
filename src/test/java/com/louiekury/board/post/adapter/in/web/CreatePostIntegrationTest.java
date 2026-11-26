@@ -44,6 +44,10 @@ class CreatePostIntegrationTest {
     private static final String PENDING_MEDIA = "ea000000-0000-4000-8000-000000000002";
     private static final String BODY = "반갑습니다.";
     private static HttpServer dependencies;
+    private static final java.util.concurrent.ExecutorService dependencyWorkers =
+        java.util.concurrent.Executors.newFixedThreadPool(16);
+    private static final java.util.concurrent.atomic.AtomicReference<Runnable> mediaPolicyProbe =
+        new java.util.concurrent.atomic.AtomicReference<>();
     private static final String TOPIC = "reaction-it-" + UUID.randomUUID();
     private static final String GROUP = TOPIC + "-group";
     @Autowired private org.springframework.kafka.config.KafkaListenerEndpointRegistry listeners;
@@ -63,7 +67,8 @@ class CreatePostIntegrationTest {
     static void configureTestDependencies(DynamicPropertyRegistry properties) throws IOException {
         properties.add("board.reactions.topic", () -> TOPIC);
         properties.add("board.reactions.group", () -> GROUP);
-        dependencies = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        dependencies = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 128);
+        dependencies.setExecutor(dependencyWorkers);
         dependencies.createContext("/api/members/me", exchange -> {
             String authorization = exchange.getRequestHeaders().getFirst("Authorization");
             String member;
@@ -80,6 +85,10 @@ class CreatePostIntegrationTest {
                 """.formatted(member));
         });
         dependencies.createContext("/api/media/policies", exchange -> {
+            Runnable probe = mediaPolicyProbe.getAndSet(null);
+            if (probe != null) {
+                probe.run();
+            }
             if ("Bearer policy-unavailable".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
                 respond(exchange, 404, "{}");
                 return;
@@ -117,6 +126,7 @@ class CreatePostIntegrationTest {
     static void closeDependencies() {
         if (dependencies != null) {
             dependencies.stop(0);
+            dependencyWorkers.shutdownNow();
         }
     }
 
@@ -235,7 +245,9 @@ class CreatePostIntegrationTest {
     @Test
     void publicReadsAndOwnerMutations() throws Exception {
         String title = newTitle();
-        var created = send("test-member", key(), payload(title, CATEGORY, List.of()));
+        String requestKey = key();
+        String original = payload(title, CATEGORY, List.of());
+        var created = send("test-member", requestKey, original);
         assertEquals(201, created.statusCode(), created.body());
         String id = json.readTree(created.body()).path("data").path("postId").asString();
         var detail = call("GET", "/" + id, null, null);
@@ -248,7 +260,17 @@ class CreatePostIntegrationTest {
         assertEquals(200, list.statusCode(), list.body());
         var first = json.readTree(list.body()).path("data").path("content").get(0);
         assertEquals(id, first.path("postId").asString());
-        assertFalse(first.has("content"));
+        assertEquals(2, data.path("viewCount").asLong());
+        assertEquals(2, first.path("viewCount").asLong());
+        var secondRead = call("GET", "/" + id, null, null);
+        assertEquals(3, json.readTree(secondRead.body()).path("data").path("viewCount").asLong());
+        var listFields = java.util.Set.of("postId", "boardId", "category", "title", "author", "likeCount",
+            "viewCount", "commentCount", "likedByMe", "createdAt", "updatedAt");
+        assertEquals(listFields, first.propertyNames());
+        var detailFields = new java.util.HashSet<>(listFields);
+        detailFields.addAll(List.of("content", "media"));
+        assertEquals(detailFields, data.propertyNames());
+        assertEquals(java.util.Set.of("memberId", "nickname", "profileMedia"), first.path("author").propertyNames());
         assertEquals(401, call("DELETE", "/" + id, null, null).statusCode());
         assertEquals(403, call("DELETE", "/" + id, "other-member", null).statusCode());
         assertEquals(403, call("PATCH", "/" + id, "other-member", "{\"title\":\"x\"}").statusCode());
@@ -257,12 +279,109 @@ class CreatePostIntegrationTest {
         assertEquals(200, changed.statusCode(), changed.body());
         var updated = json.readTree(changed.body()).path("data");
         assertEquals("changed", updated.path("title").asString());
+        assertEquals(3, updated.path("viewCount").asLong());
+        var replay = send("test-member", requestKey, original);
+        assertEquals(201, replay.statusCode(), replay.body());
+        assertEquals(json.readTree(created.body()), json.readTree(replay.body()));
+        assertEquals(409, send("test-member", requestKey, payload("changed", CATEGORY, List.of())).statusCode());
         assertEquals(BODY, updated.path("content").asString());
         assertTrue(updated.path("updatedAt").isString());
         assertEquals(204, call("DELETE", "/" + id, "test-member", null).statusCode());
         assertEquals(404, call("GET", "/" + id, null, null).statusCode());
         assertEquals(404, call("PATCH", "/" + id, "test-member", "{\"content\":\"x\"}").statusCode());
         assertEquals(400, call("GET", "?boardId=" + BOARD + "&page=-1", null, null).statusCode());
+    }
+
+    @Test
+    void attachmentValidationLeavesPostUnlocked() throws Exception {
+        String id = freshPost();
+        var unlocked = new CompletableFuture<Boolean>();
+        mediaPolicyProbe.set(() -> {
+            try {
+                jdbc.sql("SELECT id FROM post WHERE uuid=? FOR UPDATE NOWAIT").param(id).query(Long.class).single();
+                unlocked.complete(true);
+            } catch (RuntimeException error) {
+                unlocked.completeExceptionally(error);
+            }
+        });
+        try {
+            var response = call("PATCH", "/" + id, "test-member",
+                json.writeValueAsString(java.util.Map.of("mediaIds", List.of(READY_MEDIA))));
+            assertEquals(503, response.statusCode(), response.body());
+            assertTrue(unlocked.get(5, java.util.concurrent.TimeUnit.SECONDS));
+        } finally {
+            mediaPolicyProbe.set(null);
+        }
+    }
+
+    @Test
+    void concurrentDetailReadsEachCountOnce() throws Exception {
+        String id = freshPost();
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/posts/" + id)).GET().build();
+        var pending = new java.util.ArrayList<CompletableFuture<HttpResponse<String>>>();
+        for (int i = 0; i < 12; i++) {
+            pending.add(client.sendAsync(request, HttpResponse.BodyHandlers.ofString()));
+        }
+        var counts = new java.util.TreeSet<Long>();
+        for (var future : pending) {
+            var response = future.get();
+            assertEquals(200, response.statusCode(), response.body());
+            counts.add(json.readTree(response.body()).path("data").path("viewCount").asLong());
+        }
+        assertEquals(12, counts.size());
+        assertEquals(2L, counts.first());
+        assertEquals(13L, counts.last());
+    }
+
+    @Test
+    void headReadsPreserveViewCountAndVisibility() throws Exception {
+        String id = freshPost();
+        var head = call("HEAD", "/" + id, null, null);
+        assertEquals(200, head.statusCode());
+        assertTrue(head.body().isEmpty());
+        var listing = call("GET", "?boardId=" + BOARD + "&size=1", null, null);
+        var item = json.readTree(listing.body()).path("data").path("content").get(0);
+        assertEquals(id, item.path("postId").asString());
+        assertEquals(1, item.path("viewCount").asLong());
+        assertEquals(204, call("DELETE", "/" + id, "test-member", null).statusCode());
+        assertEquals(404, call("HEAD", "/" + id, null, null).statusCode());
+    }
+
+    @Autowired
+    private javax.sql.DataSource dataSource;
+
+    @Test
+    void viewsAndCommentsUseIndependentLocks() throws Exception {
+        String id = freshPost();
+        var uri = URI.create("http://127.0.0.1:" + port + "/api/posts/" + id);
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try (var postLock = connection.prepareStatement("SELECT id FROM post WHERE uuid=? FOR UPDATE")) {
+                postLock.setString(1, id);
+                postLock.executeQuery().close();
+                var request = HttpRequest.newBuilder(uri).timeout(java.time.Duration.ofSeconds(5)).GET().build();
+                var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                assertEquals(200, response.statusCode(), response.body());
+            } finally {
+                connection.rollback();
+            }
+            try (var viewLock = connection.prepareStatement(
+                    "SELECT view_count FROM post_view_count WHERE post_uuid=? FOR UPDATE")) {
+                viewLock.setString(1, id);
+                viewLock.executeQuery().close();
+                var request = HttpRequest.newBuilder(URI.create(uri + "/comments"))
+                    .timeout(java.time.Duration.ofSeconds(5))
+                    .header("Authorization", "Bearer test-member")
+                    .header("Idempotency-Key", key())
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(java.util.Map.of("content", "test"))))
+                    .build();
+                var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                assertEquals(201, response.statusCode(), response.body());
+            } finally {
+                connection.rollback();
+            }
+        }
     }
 
     private String freshPost() throws Exception {
@@ -280,6 +399,23 @@ class CreatePostIntegrationTest {
             : HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(status, response.statusCode(), response.body());
         return response.body().isEmpty() ? null : json.readTree(response.body());
+    }
+
+    @Test
+    void softDeleteDoesNotTurnAnUneditedPostOrCommentIntoAnEdit() throws Exception {
+        String post = freshPost();
+        var comment = commentRequest(201, "POST", "posts/" + post + "/comments", "test-member", key(),
+            "{\"content\":\"original\"}").path("data").path("commentId").asString();
+        commentRequest(204, "DELETE", "comments/" + comment, "test-member", null, null);
+        assertEquals(204, call("DELETE", "/" + post, "test-member", null).statusCode());
+
+        assertEquals(1, jdbc.sql("""
+            SELECT COUNT(*) FROM post p JOIN post_comment c ON c.post_id=p.id
+            WHERE p.uuid=? AND c.uuid=?
+              AND p.created_at IS NOT NULL AND c.created_at IS NOT NULL
+              AND p.updated_at IS NULL AND c.updated_at IS NULL
+              AND p.deleted_at IS NOT NULL AND c.deleted_at IS NOT NULL
+            """).params(post, comment).query(Integer.class).single());
     }
 
     @Test
@@ -364,6 +500,44 @@ class CreatePostIntegrationTest {
         commentRequest(400, "POST", list, "other-member", key(), "{\"content\":\" \"}");
         commentRequest(400, "GET", list + "?page=-1", null, null, null);
     }
+    @Autowired
+    private org.springframework.kafka.core.KafkaTemplate<String, String> kafka;
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "KAFKA_BOOTSTRAP_SERVERS", matches = ".+")
+    void quarantinesInvalidReactionAndAppliesFollowingRecord() throws Exception {
+        String id = freshPost();
+        String reactionKey = "POST:" + id + ":" + MEMBER;
+        String requestId = key();
+        String valid = json.writeValueAsString(java.util.Map.of("target", "POST", "uuid", id,
+            "memberId", MEMBER, "requestId", requestId, "liked", true));
+        try (var reader = new org.apache.kafka.clients.consumer.KafkaConsumer<String, String>(
+                java.util.Map.of("bootstrap.servers", System.getenv("KAFKA_BOOTSTRAP_SERVERS"),
+                    "group.id", key(), "auto.offset.reset", "earliest"),
+                new org.apache.kafka.common.serialization.StringDeserializer(),
+                new org.apache.kafka.common.serialization.StringDeserializer())) {
+            reader.subscribe(List.of(TOPIC + ".DLT"));
+            kafka.send(TOPIC, 0, "invalid-" + id, valid).get();
+            var sent = kafka.send(TOPIC, 0, reactionKey, valid).get().getRecordMetadata();
+            try (var admin = org.apache.kafka.clients.admin.Admin.create(java.util.Map.of(
+                    "bootstrap.servers", System.getenv("KAFKA_BOOTSTRAP_SERVERS")))) {
+                awaitOffset(admin, new org.apache.kafka.common.TopicPartition(TOPIC, 0), sent.offset() + 1);
+            }
+            assertEquals(1, jdbc.sql("SELECT COUNT(*) FROM reaction_request WHERE reaction_key=? AND request_id=?")
+                .params(reactionKey, requestId).query(Integer.class).single());
+            long deadline = System.nanoTime() + java.time.Duration.ofSeconds(15).toNanos();
+            while (System.nanoTime() < deadline) {
+                for (var record : reader.poll(java.time.Duration.ofMillis(250))) {
+                    if (("invalid-" + id).equals(record.key())) {
+                        assertEquals(valid, record.value());
+                        return;
+                    }
+                }
+            }
+            throw new AssertionError("Invalid reaction was not published to the DLT");
+        }
+    }
+
     private void accepted(String target, String member, String key, boolean liked) throws Exception {
         var receipt = commentRequest(202, liked ? "PUT" : "DELETE", target + "/like", member, key, null).path("data");
         assertEquals(key, receipt.path("requestId").asString());
@@ -465,7 +639,10 @@ class CreatePostIntegrationTest {
                 .PUT(HttpRequest.BodyPublishers.noBody()).build();
             pending.add(client.sendAsync(request, HttpResponse.BodyHandlers.ofString()));
         }
-        for (var response : pending) assertEquals(202,response.get().statusCode());
+        for (var future : pending) {
+            var response = future.get();
+            assertEquals(202, response.statusCode(), response.body());
+        }
         String reaction = "POST:" + post.substring(6) + ":" + MEMBER;
         long deadline = System.nanoTime() + java.time.Duration.ofSeconds(45).toNanos();
         int processed;
