@@ -1,76 +1,112 @@
 package com.louiekury.board.post.adapter.in.web;
 
-import com.louiekury.board.global.web.auth.BoardAuthenticationInterceptor;
-import com.louiekury.board.global.web.response.ApiResponse;
-import com.louiekury.board.post.adapter.in.web.dto.request.CreatePostRequestDto;
-import com.louiekury.board.post.adapter.in.web.dto.response.PostDetailResponseDto;
-import com.louiekury.board.post.adapter.in.web.dto.response.PostPageResponseDto;
-import com.louiekury.board.post.adapter.in.web.dto.response.PostResponseDto;
-import com.louiekury.board.post.application.model.AuthorResult;
+import com.louiekury.board.common.response.BaseResponseEntity;
+import com.louiekury.board.post.adapter.in.web.mapper.PostVoMapper;
+import com.louiekury.board.post.adapter.in.web.vo.CreatePostRequestVo;
+import com.louiekury.board.post.adapter.in.web.vo.PostDetailResponseVo;
+import com.louiekury.board.post.adapter.in.web.vo.PostPageResponseVo;
+import com.louiekury.board.post.adapter.in.web.vo.UpdatePostRequestVo;
+import com.louiekury.board.post.application.port.in.command.CreatePostUseCase;
+import com.louiekury.board.post.application.port.in.command.DeletePostUseCase;
+import com.louiekury.board.post.application.port.in.command.UpdatePostUseCase;
+import com.louiekury.board.post.application.port.in.dto.PostDetailResultDto;
+import com.louiekury.board.post.application.port.in.query.GetPostUseCase;
+import com.louiekury.board.post.application.port.in.query.GetPostsUseCase;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.ResponseEntity;
+import java.util.Locale;
+import java.util.regex.Pattern;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import tools.jackson.databind.JsonNode;
+import org.springframework.web.server.ResponseStatusException;
 
+@Tag(name = "게시글")
 @RestController
 @RequestMapping("/api/posts")
-@RequiredArgsConstructor
 public class PostController {
 
-    private final PostWebAdapter postWebAdapter;
+    private static final Pattern ACCOUNT_UUID = Pattern.compile(
+            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", Pattern.CASE_INSENSITIVE);
+
+    private final CreatePostUseCase createPostUseCase;
+    private final UpdatePostUseCase updatePostUseCase;
+    private final DeletePostUseCase deletePostUseCase;
+    private final GetPostsUseCase getPostsUseCase;
+    private final GetPostUseCase getPostUseCase;
+    private final PostVoMapper postVoMapper;
+
+    public PostController(CreatePostUseCase createPostUseCase, UpdatePostUseCase updatePostUseCase,
+                          DeletePostUseCase deletePostUseCase, GetPostsUseCase getPostsUseCase,
+                          GetPostUseCase getPostUseCase, PostVoMapper postVoMapper) {
+        this.createPostUseCase = createPostUseCase;
+        this.updatePostUseCase = updatePostUseCase;
+        this.deletePostUseCase = deletePostUseCase;
+        this.getPostsUseCase = getPostsUseCase;
+        this.getPostUseCase = getPostUseCase;
+        this.postVoMapper = postVoMapper;
+    }
 
     @GetMapping
-    public ApiResponse<PostPageResponseDto> getPosts(@RequestParam(required = false) String boardId,
-            @RequestParam(required = false) String categoryId, @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size,
-            @RequestAttribute(value = BoardAuthenticationInterceptor.AUTHOR_ATTRIBUTE, required = false) AuthorResult viewer) {
-        return postWebAdapter.getPosts(boardId, categoryId, page, size, viewer);
+    @SecurityRequirements
+    @Operation(summary = "게시글 목록 조회", description = "로그인 없이 최신순으로 조회합니다.")
+    public BaseResponseEntity<PostPageResponseVo> getPosts(
+            @RequestParam("boardUuid") String boardUuid, @RequestParam(required = false) String categoryId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        var posts = getPostsUseCase.getPosts(boardUuid, categoryId, page, size);
+        return BaseResponseEntity.ok(postVoMapper.toPostPageResponseVo(posts));
     }
 
-    @GetMapping("/{id}")
-    public ApiResponse<PostDetailResponseDto> getPost(@PathVariable String id,
-            @RequestAttribute(value = BoardAuthenticationInterceptor.AUTHOR_ATTRIBUTE, required = false) AuthorResult viewer) {
-        return postWebAdapter.getPost(id, viewer);
-    }
-
-    @RequestMapping(path = "/{id}", method = RequestMethod.HEAD)
-    public ApiResponse<PostDetailResponseDto> headPost(@PathVariable String id,
-            @RequestAttribute(value = BoardAuthenticationInterceptor.AUTHOR_ATTRIBUTE, required = false) AuthorResult viewer) {
-        return postWebAdapter.peekPost(id, viewer);
-    }
-
-    @PatchMapping("/{id}")
-    public ApiResponse<PostDetailResponseDto> updatePost(@PathVariable String id,
-            @RequestAttribute(BoardAuthenticationInterceptor.AUTHOR_ATTRIBUTE) AuthorResult author,
-            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization, @RequestBody JsonNode patch) {
-        return postWebAdapter.updatePost(id, author, authorization, patch);
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deletePost(@PathVariable String id,
-            @RequestAttribute(BoardAuthenticationInterceptor.AUTHOR_ATTRIBUTE) AuthorResult author) {
-        return postWebAdapter.deletePost(id, author);
+    @GetMapping("/{postId}")
+    @SecurityRequirements
+    @Operation(summary = "게시글 상세 조회", description = "로그인 없이 조회할 수 있습니다.")
+    public BaseResponseEntity<PostDetailResponseVo> getPost(@PathVariable String postId) {
+        return BaseResponseEntity.ok(postVoMapper.toPostDetailResponseVo(getPostUseCase.getPost(postId)));
     }
 
     @PostMapping
-    public ResponseEntity<ApiResponse<PostResponseDto>> createPost(
-            @RequestAttribute(BoardAuthenticationInterceptor.AUTHOR_ATTRIBUTE) AuthorResult author,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestHeader(value = "Idempotency-Key", required = false) String key,
-            @Valid @RequestBody CreatePostRequestDto request) {
-        return postWebAdapter.createPost(author, authorization, key, request);
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "게시글 생성")
+    public BaseResponseEntity<PostDetailResponseVo> createPost(
+            @Valid @RequestBody CreatePostRequestVo request,
+            @Parameter(hidden = true) @RequestHeader("X-Account-Id") String accountId) {
+        PostDetailResultDto result = createPostUseCase.createPost(postVoMapper.toCreatePostDto(request), authorUuid(accountId));
+        return BaseResponseEntity.created(postVoMapper.toPostDetailResponseVo(result), "게시글을 생성했습니다.");
+    }
+
+    @PatchMapping("/{postId}")
+    @Operation(summary = "게시글 수정")
+    public BaseResponseEntity<PostDetailResponseVo> updatePost(
+            @PathVariable String postId, @Valid @RequestBody UpdatePostRequestVo request,
+            @Parameter(hidden = true) @RequestHeader("X-Account-Id") String accountId) {
+        PostDetailResultDto result = updatePostUseCase.updatePost(postId, postVoMapper.toUpdatePostDto(request), authorUuid(accountId));
+        return BaseResponseEntity.ok(postVoMapper.toPostDetailResponseVo(result), "게시글을 수정했습니다.");
+    }
+
+    @DeleteMapping("/{postId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "게시글 삭제")
+    public void deletePost(@PathVariable String postId,
+            @Parameter(hidden = true) @RequestHeader("X-Account-Id") String accountId) {
+        deletePostUseCase.deletePost(postId, authorUuid(accountId));
+    }
+
+    private String authorUuid(String accountId) {
+        if (!ACCOUNT_UUID.matcher(accountId).matches()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "X-Account-Id 헤더에 올바른 UUID가 필요합니다.");
+        }
+        return accountId.toLowerCase(Locale.ROOT);
     }
 }

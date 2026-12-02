@@ -1,13 +1,22 @@
 package com.louiekury.board.board.adapter.in.web;
 
-import com.louiekury.board.board.adapter.in.web.dto.request.BoardNameRequestDto;
-import com.louiekury.board.board.adapter.in.web.dto.response.BoardResponseDto;
-import com.louiekury.board.global.web.response.ApiResponse;
+import com.louiekury.board.board.adapter.in.web.mapper.BoardVoMapper;
+import com.louiekury.board.board.adapter.in.web.vo.BoardCreateRequestVo;
+import com.louiekury.board.board.adapter.in.web.vo.BoardUpdateRequestVo;
+import com.louiekury.board.board.adapter.in.web.vo.BoardResponseVo;
+import com.louiekury.board.board.application.port.in.command.CreateBoardUseCase;
+import com.louiekury.board.board.application.port.in.command.DeleteBoardUseCase;
+import com.louiekury.board.board.application.port.in.command.UpdateBoardUseCase;
+import com.louiekury.board.board.application.port.in.dto.BoardResultDto;
+import com.louiekury.board.board.application.port.in.query.GetBoardsUseCase;
+import com.louiekury.board.common.response.BaseResponseEntity;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -15,32 +24,47 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+@Tag(name = "게시판")
 @RestController
 @RequestMapping("/api/boards")
 @RequiredArgsConstructor
 public class BoardController {
 
-    private final BoardWebAdapter boardWebAdapter;
+    private final CreateBoardUseCase createBoardUseCase;
+    private final DeleteBoardUseCase deleteBoardUseCase;
+    private final UpdateBoardUseCase updateBoardUseCase;
+    private final BoardVoMapper boardVoMapper;
+    private final GetBoardsUseCase getBoardsUseCase;
 
+    @SecurityRequirements
+    @Operation(summary = "게시판 목록 조회", description = "로그인 없이 게시판 목록을 조회합니다.")
     @GetMapping
-    public ResponseEntity<ApiResponse<List<BoardResponseDto>>> getBoards() {
-        return boardWebAdapter.getBoards();
+    public BaseResponseEntity<List<BoardResponseVo>> getBoards() {
+        return BaseResponseEntity.ok(getBoardsUseCase.getBoards().stream().map(boardVoMapper::toResponseVo).toList());
     }
 
+    @Operation(summary = "게시판 생성")
     @PostMapping
-    public ResponseEntity<ApiResponse<BoardResponseDto>> createBoard(@Valid @RequestBody BoardNameRequestDto request) {
-        return boardWebAdapter.createBoard(request);
+    @ResponseStatus(HttpStatus.CREATED)
+    public BaseResponseEntity<BoardResponseVo> createBoard(@Valid @RequestBody BoardCreateRequestVo request) {
+        BoardResultDto result = createBoardUseCase.createBoard(boardVoMapper.toCreateRequestDto(request));
+        return BaseResponseEntity.created(boardVoMapper.toResponseVo(result), "게시판을 생성했습니다.");
     }
 
-    @PatchMapping("/{boardId}")
-    public ResponseEntity<ApiResponse<BoardResponseDto>> updateBoard(
-        @PathVariable("boardId") UUID boardId, @Valid @RequestBody BoardNameRequestDto request) {
-        return boardWebAdapter.updateBoard(boardId, request);
+    @Operation(summary = "게시판 이름 수정")
+    @PatchMapping("/{uuid}")
+    public BaseResponseEntity<BoardResponseVo> updateBoard(@PathVariable("uuid") String uuid, @Valid @RequestBody BoardUpdateRequestVo request) {
+        BoardResultDto result = updateBoardUseCase.updateBoard(uuid, boardVoMapper.toUpdateRequestDto(request));
+        return BaseResponseEntity.ok(boardVoMapper.toResponseVo(result), "게시판 이름을 수정했습니다.");
     }
 
-    @DeleteMapping("/{boardId}")
-    public ResponseEntity<Void> deleteBoard(@PathVariable("boardId") UUID boardId) {
-        return boardWebAdapter.deleteBoard(boardId);
+    @Operation(summary = "게시판 삭제")
+    @DeleteMapping("/{uuid}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteBoard(@PathVariable("uuid") String uuid) {
+        deleteBoardUseCase.deleteBoard(uuid);
     }
 }

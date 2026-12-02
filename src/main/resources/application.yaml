@@ -1,76 +1,32 @@
 spring:
-  # 프로젝트 루트의 .env에서 접속값을 읽는다.
   config:
     import: "optional:file:./.env[.properties]"
-
   application:
-    name: kgb-board
+    name: board-service
 
-  kafka:
-    producer:
-      acks: all
-      properties:
-        enable.idempotence: true
-        max.block.ms: 5000
-        linger.ms: 5
-    consumer:
-      enable-auto-commit: false
-      auto-offset-reset: earliest
-      max-poll-records: 200
-    listener:
-      ack-mode: batch
-    bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:${DB_HOST}:9092}"
-
-  # MySQL: 게시판과 게시글을 저장하는 커뮤니티 DB.
   datasource:
-    hikari:
-      data-source-properties:
-        rewriteBatchedStatements: true
-    url: "jdbc:mysql://${DB_HOST}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:svc_community}"
-    username: "${MYSQL_USER:vet_command}"
-    password: "${MYSQL_PASSWORD}"
+    url: jdbc:mysql://${DB_HOST:${MYSQL_HOST}}:${MYSQL_PORT:3306}/svc_community
+    username: ${MYSQL_USER:vet_command}
+    password: ${MYSQL_PASSWORD}
 
-  # JPA: 시작 시 엔티티와 MySQL 스키마가 일치하는지 확인한다.
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: validate
+server:
+  port: 8080
 
-  # MongoDB: 공용 DB 서버의 문서 데이터베이스. MONGODB_URI로 주소 전체를 지정할 수도 있다.
-  mongodb:
-    uri: "${MONGODB_URI:mongodb://${DB_HOST}:${MONGODB_PORT}/${MONGODB_DATABASE}}"
-
-  data:
-    # Redis: 비밀번호로 인증하며, REDIS_HOST를 생략하면 DB_HOST를 사용한다.
-    redis:
-      host: "${REDIS_HOST:${DB_HOST}}"
-      port: "${REDIS_PORT}"
-      password: "${REDIS_PASSWORD}"
-
-# Prometheus: 수집기가 /actuator/prometheus에서 앱 메트릭을 읽는다.
-management:
-  endpoints:
-    web:
-      exposure:
-        include: "health,prometheus"
-  metrics:
-    tags:
-      application: "${spring.application.name}"
+springdoc:
+  api-docs:
+    path: /api/docs
 
 eureka:
   client:
-    # 시작 시 이 인스턴스를 spring.application.name(kgb-board)으로 등록한다.
-    # 이후 주기적으로 하트비트를 보내 Eureka 서버의 등록을 갱신한다.
-    register-with-eureka: true
-    # Eureka에서 다른 서비스의 인스턴스 목록을 주기적으로 받아 로컬에 캐시한다.
-    # board-service가 서비스 이름으로 다른 서비스를 찾을 때 이 목록을 사용한다.
-    fetch-registry: true
     service-url:
-      # 등록, 하트비트 전송, 인스턴스 목록 조회에 사용할 Eureka 서버 주소다.
-      # 기본값의 eureka는 같은 Docker 네트워크에서 접근할 수 있는 서버 이름이다.
-      # 앱과 Eureka를 호스트에서 직접 실행하면 EUREKA_URL=http://localhost:8761/eureka/ 로 지정한다.
-      defaultZone: "${EUREKA_URL:http://eureka:8761/eureka/}"
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+
+---
+spring.config.activate.on-profile: docker
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://eureka:8761/eureka/}
   instance:
-    # Eureka에 이 인스턴스의 접속 주소를 알릴 때 호스트 이름보다 IP 주소를 우선한다.
-    # Docker 배포 시 게이트웨이는 등록된 컨테이너 IP와 앱 포트로 요청을 전달한다.
     prefer-ip-address: true
