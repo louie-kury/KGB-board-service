@@ -7,6 +7,6 @@ import lombok.Getter;
 @AllArgsConstructor
 public class BoardResponseVo {
 
-    private final String uuid;
+    private final String boardUuid;
     private final String name;
 }

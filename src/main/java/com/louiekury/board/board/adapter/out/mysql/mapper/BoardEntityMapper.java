@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 public class BoardEntityMapper {
 
     public BoardEntity toBoard(BoardDomain boardDomain) {
-        return new BoardEntity(boardDomain.getBoardId(), boardDomain.getName());
+        return new BoardEntity(boardDomain.getBoardUuid(), boardDomain.getName());
     }
 
     public BoardDomain toDomain(BoardEntity boardEntity) {

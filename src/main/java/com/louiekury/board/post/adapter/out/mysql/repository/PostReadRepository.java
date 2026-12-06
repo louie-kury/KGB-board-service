@@ -6,7 +6,6 @@ import com.louiekury.board.post.domain.exception.PostTargetNotFoundException;
 import com.louiekury.board.post.domain.model.PostDomain;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Types;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -20,21 +19,18 @@ import org.springframework.stereotype.Repository;
 public class PostReadRepository {
 
     private static final String FIELDS = """
-            SELECT p.uuid AS post_uuid, b.uuid AS board_uuid, c.uuid AS category_uuid, c.name AS category_name,
-                   p.author_uuid,
-                   COALESCE((SELECT u.nickname FROM user_info u
-                             WHERE u.user_uuid = p.author_uuid
-                             ORDER BY u.id DESC LIMIT 1), '알 수 없는 사용자') AS nickname,
+            SELECT p.uuid AS post_uuid, p.board_uuid, p.author_uuid,
+                   COALESCE(n.nickname, '알 수 없는 사용자') AS nickname,
                    p.title, p.created_at, p.updated_at,
             """;
 
     private static final String JOINS = """
-             FROM post p JOIN board b ON b.id = p.board_id JOIN category c ON c.id = p.category_id
+             FROM post p
+             LEFT JOIN member_nickname n ON n.member_uuid = p.author_uuid
             """;
 
     private static final String BOARD_FILTER = """
-             WHERE p.deleted_at IS NULL AND p.board_id = :board
-               AND (:category IS NULL OR p.category_id = :category)
+             WHERE p.deleted_at IS NULL AND p.board_uuid = :board
             """;
 
     private final JdbcClient jdbc;
@@ -43,20 +39,18 @@ public class PostReadRepository {
         this.jdbc = jdbc;
     }
 
-    public Page<PostDetailResultDto> findPosts(String boardUuid, String categoryUuid, Pageable page) {
-        long boardId = jdbc.sql("SELECT id FROM board WHERE uuid = :uuid").param("uuid", boardUuid)
-                .query(Long.class).optional().orElseThrow(PostTargetNotFoundException::new);
-        Long categoryId = categoryUuid == null ? null : jdbc.sql("SELECT id FROM category WHERE uuid = :uuid")
-                .param("uuid", categoryUuid).query(Long.class).optional().orElseThrow(PostTargetNotFoundException::new);
+    public Page<PostDetailResultDto> findPosts(String boardUuid, Pageable page) {
+        jdbc.sql("SELECT 1 FROM board WHERE uuid = :uuid").param("uuid", boardUuid)
+                .query(Integer.class).optional().orElseThrow(PostTargetNotFoundException::new);
         long total = jdbc.sql("SELECT COUNT(*) FROM post p " + BOARD_FILTER)
-                .param("board", boardId).param("category", categoryId, Types.BIGINT).query(Long.class).single();
+                .param("board", boardUuid).query(Long.class).single();
         if (page.getOffset() >= total) {
             return new PageImpl<>(List.of(), page, total);
         }
 
         var posts = jdbc.sql(FIELDS + "NULL AS content " + JOINS + BOARD_FILTER
                         + " ORDER BY p.created_at DESC, p.id DESC LIMIT :size OFFSET :offset")
-                .param("board", boardId).param("category", categoryId, Types.BIGINT)
+                .param("board", boardUuid)
                 .param("size", page.getPageSize()).param("offset", page.getOffset())
                 .query(this::toResult).list();
         return new PageImpl<>(posts, page, total);
@@ -70,8 +64,7 @@ public class PostReadRepository {
 
     private PostDetailResultDto toResult(ResultSet row, int index) throws SQLException {
         return PostDetailResultDto.builder()
-                .postId(row.getString("post_uuid")).boardId(row.getString("board_uuid"))
-                .categoryId(row.getString("category_uuid")).categoryName(row.getString("category_name"))
+                .postUuid(row.getString("post_uuid")).boardUuid(row.getString("board_uuid"))
                 .authorUuid(row.getString("author_uuid")).nickname(row.getString("nickname"))
                 .title(row.getString("title")).content(row.getString("content"))
                 .createdAt(timestamp(row, "created_at")).updatedAt(timestamp(row, "updated_at"))

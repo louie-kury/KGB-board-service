@@ -14,7 +14,7 @@ public class DeletePostService implements DeletePostUseCase {
     }
 
     @Override
-    public void deletePost(String postId, String authorUuid) {
-        postRepository.delete(postId, authorUuid);
+    public void deletePost(String postUuid, String authorUuid) {
+        postRepository.delete(postUuid, authorUuid);
     }
 }

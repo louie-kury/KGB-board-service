@@ -5,5 +5,5 @@ import com.louiekury.board.post.application.port.in.dto.UpdatePostRequestDto;
 
 public interface UpdatePostUseCase {
 
-    PostDetailResultDto updatePost(String postId, UpdatePostRequestDto request, String authorUuid);
+    PostDetailResultDto updatePost(String postUuid, UpdatePostRequestDto request, String authorUuid);
 }

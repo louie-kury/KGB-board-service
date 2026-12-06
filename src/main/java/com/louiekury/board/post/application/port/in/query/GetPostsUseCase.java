@@ -5,5 +5,5 @@ import org.springframework.data.domain.Page;
 
 public interface GetPostsUseCase {
 
-    Page<PostDetailResultDto> getPosts(String boardUuid, String categoryId, int page, int size);
+    Page<PostDetailResultDto> getPosts(String boardUuid, int page, int size);
 }

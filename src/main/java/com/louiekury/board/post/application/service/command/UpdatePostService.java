@@ -17,8 +17,8 @@ public class UpdatePostService implements UpdatePostUseCase {
     }
 
     @Override
-    public PostDetailResultDto updatePost(String postId, UpdatePostRequestDto request, String authorUuid) {
+    public PostDetailResultDto updatePost(String postUuid, UpdatePostRequestDto request, String authorUuid) {
         PostDomain.validateUpdate(request.getTitle(), request.getContent());
-        return postRepository.update(postId, authorUuid, request);
+        return postRepository.update(postUuid, authorUuid, request);
     }
 }

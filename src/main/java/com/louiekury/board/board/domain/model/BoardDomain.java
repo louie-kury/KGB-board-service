@@ -9,7 +9,7 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 public class BoardDomain {
 
-    private final String boardId;
+    private final String boardUuid;
     private final String name;
 
     public static BoardDomain create(String name) {

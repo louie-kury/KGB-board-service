@@ -7,8 +7,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class PostEntityMapper {
 
-    public PostEntity toPost(PostDomain post, long boardId, long categoryId) {
-        return new PostEntity(post.getUuid(), boardId, categoryId,
+    public PostEntity toPost(PostDomain post, String boardUuid) {
+        return new PostEntity(post.getUuid(), boardUuid,
                 post.getAuthorUuid(), post.getTitle(), post.getContent(), post.getCreatedAt().toLocalDateTime());
     }
 }

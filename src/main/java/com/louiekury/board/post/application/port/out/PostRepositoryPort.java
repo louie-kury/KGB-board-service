@@ -8,7 +8,7 @@ public interface PostRepositoryPort {
 
     PostDetailResultDto save(PostDomain post);
 
-    PostDetailResultDto update(String postId, String authorUuid, UpdatePostRequestDto request);
+    PostDetailResultDto update(String postUuid, String authorUuid, UpdatePostRequestDto request);
 
-    void delete(String postId, String authorUuid);
+    void delete(String postUuid, String authorUuid);
 }

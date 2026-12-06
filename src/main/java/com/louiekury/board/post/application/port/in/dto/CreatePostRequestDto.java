@@ -7,8 +7,7 @@ import lombok.Getter;
 @Builder
 public class CreatePostRequestDto {
 
-    private final String boardId;
-    private final String categoryId;
+    private final String boardUuid;
     private final String title;
     private final String content;
 }

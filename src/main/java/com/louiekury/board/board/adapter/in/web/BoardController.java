@@ -13,7 +13,9 @@ import com.louiekury.board.common.response.BaseResponseEntity;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import com.louiekury.board.common.UuidFormat;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -55,16 +57,16 @@ public class BoardController {
     }
 
     @Operation(summary = "게시판 이름 수정")
-    @PatchMapping("/{uuid}")
-    public BaseResponseEntity<BoardResponseVo> updateBoard(@PathVariable("uuid") String uuid, @Valid @RequestBody BoardUpdateRequestVo request) {
-        BoardResultDto result = updateBoardUseCase.updateBoard(uuid, boardVoMapper.toUpdateRequestDto(request));
+    @PatchMapping("/{boardUuid}")
+    public BaseResponseEntity<BoardResponseVo> updateBoard(@PathVariable @Pattern(regexp = UuidFormat.REGEX) String boardUuid, @Valid @RequestBody BoardUpdateRequestVo request) {
+        BoardResultDto result = updateBoardUseCase.updateBoard(boardUuid, boardVoMapper.toUpdateRequestDto(request));
         return BaseResponseEntity.ok(boardVoMapper.toResponseVo(result), "게시판 이름을 수정했습니다.");
     }
 
     @Operation(summary = "게시판 삭제")
-    @DeleteMapping("/{uuid}")
+    @DeleteMapping("/{boardUuid}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteBoard(@PathVariable("uuid") String uuid) {
-        deleteBoardUseCase.deleteBoard(uuid);
+    public void deleteBoard(@PathVariable @Pattern(regexp = UuidFormat.REGEX) String boardUuid) {
+        deleteBoardUseCase.deleteBoard(boardUuid);
     }
 }
