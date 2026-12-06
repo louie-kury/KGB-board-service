@@ -16,8 +16,8 @@ public class PostVoMapper {
 
     public CreatePostRequestDto toCreatePostDto(CreatePostRequestVo request) {
         return CreatePostRequestDto.builder()
-                .boardId(request.getBoardId())
-                .categoryId(request.getCategoryId())
+                .boardUuid(request.getBoardUuid())
+                .categoryUuid(request.getCategoryUuid())
                 .title(request.getTitle())
                 .content(request.getContent())
                 .build();
@@ -37,9 +37,9 @@ public class PostVoMapper {
     }
 
     private PostSummaryResponseVo toSummaryVo(PostDetailResultDto result) {
-        var category = new PostSummaryResponseVo.Category(result.getCategoryId(), result.getCategoryName());
+        var category = new PostSummaryResponseVo.Category(result.getCategoryUuid(), result.getCategoryName());
         var author = new PostSummaryResponseVo.Author(result.getAuthorUuid(), result.getNickname(), null);
-        return new PostSummaryResponseVo(result.getPostId(), result.getBoardId(), category, result.getTitle(), author,
+        return new PostSummaryResponseVo(result.getPostUuid(), result.getBoardUuid(), category, result.getTitle(), author,
                 result.getCreatedAt(), result.getUpdatedAt());
     }
 }

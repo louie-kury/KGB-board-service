@@ -20,16 +20,17 @@ public class PostEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Getter(AccessLevel.NONE)
     private Long id;
 
     @Column(nullable = false, updatable = false, length = 36, columnDefinition = "CHAR(36)")
     private String uuid;
 
-    @Column(name = "board_id", nullable = false)
-    private Long boardId;
+    @Column(name = "board_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
+    private String boardUuid;
 
-    @Column(name = "category_id", nullable = false)
-    private Long categoryId;
+    @Column(name = "category_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
+    private String categoryUuid;
 
     @Column(name = "author_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
     private String authorUuid;
@@ -49,11 +50,11 @@ public class PostEntity {
     @Column(name = "deleted_at", columnDefinition = "DATETIME")
     private LocalDateTime deletedAt;
 
-    public PostEntity(String uuid, Long boardId, Long categoryId, String authorUuid,
+    public PostEntity(String uuid, String boardUuid, String categoryUuid, String authorUuid,
                       String title, String content, LocalDateTime createdAt) {
         this.uuid = uuid;
-        this.boardId = boardId;
-        this.categoryId = categoryId;
+        this.boardUuid = boardUuid;
+        this.categoryUuid = categoryUuid;
         this.authorUuid = authorUuid;
         this.title = title;
         this.content = content;

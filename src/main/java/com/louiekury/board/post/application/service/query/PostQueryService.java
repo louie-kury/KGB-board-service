@@ -18,18 +18,18 @@ public class PostQueryService implements GetPostsUseCase, GetPostUseCase {
     }
 
     @Override
-    public Page<PostDetailResultDto> getPosts(String boardUuid, String categoryId, int page, int size) {
-        if (boardUuid.isBlank() || (categoryId != null && categoryId.isBlank())) {
+    public Page<PostDetailResultDto> getPosts(String boardUuid, String categoryUuid, int page, int size) {
+        if (boardUuid.isBlank() || (categoryUuid != null && categoryUuid.isBlank())) {
             throw new IllegalArgumentException("게시판과 카테고리 식별자는 비워 둘 수 없습니다.");
         }
         if (page < 0 || size < 1 || size > 100) {
             throw new IllegalArgumentException("page는 0 이상, size는 1~100이어야 합니다.");
         }
-        return postQueryPort.findPosts(boardUuid, categoryId, PageRequest.of(page, size));
+        return postQueryPort.findPosts(boardUuid, categoryUuid, PageRequest.of(page, size));
     }
 
     @Override
-    public PostDetailResultDto getPost(String postId) {
-        return postQueryPort.findPost(postId);
+    public PostDetailResultDto getPost(String postUuid) {
+        return postQueryPort.findPost(postUuid);
     }
 }

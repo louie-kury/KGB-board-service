@@ -1,5 +1,6 @@
 package com.louiekury.board.post.adapter.in.web;
 
+import com.louiekury.board.common.UuidFormat;
 import com.louiekury.board.common.response.BaseResponseEntity;
 import com.louiekury.board.post.adapter.in.web.mapper.PostVoMapper;
 import com.louiekury.board.post.adapter.in.web.vo.CreatePostRequestVo;
@@ -18,7 +19,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.Locale;
-import java.util.regex.Pattern;
+import jakarta.validation.constraints.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -38,8 +39,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/posts")
 public class PostController {
 
-    private static final Pattern ACCOUNT_UUID = Pattern.compile(
-            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern ACCOUNT_UUID = java.util.regex.Pattern.compile(UuidFormat.REGEX);
 
     private final CreatePostUseCase createPostUseCase;
     private final UpdatePostUseCase updatePostUseCase;
@@ -59,21 +59,24 @@ public class PostController {
         this.postVoMapper = postVoMapper;
     }
 
+    // 게시글 목록 조회
+    // 게시글 목록 조회는 최신순 인기도순으로 조회한다.
     @GetMapping
     @SecurityRequirements
     @Operation(summary = "게시글 목록 조회", description = "로그인 없이 최신순으로 조회합니다.")
     public BaseResponseEntity<PostPageResponseVo> getPosts(
-            @RequestParam("boardUuid") String boardUuid, @RequestParam(required = false) String categoryId,
+            @RequestParam @Pattern(regexp = UuidFormat.REGEX) String boardUuid,
+            @RequestParam(required = false) @Pattern(regexp = UuidFormat.REGEX) String categoryUuid,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        var posts = getPostsUseCase.getPosts(boardUuid, categoryId, page, size);
+        var posts = getPostsUseCase.getPosts(boardUuid, categoryUuid, page, size);
         return BaseResponseEntity.ok(postVoMapper.toPostPageResponseVo(posts));
     }
 
-    @GetMapping("/{postId}")
+    @GetMapping("/{postUuid}")
     @SecurityRequirements
     @Operation(summary = "게시글 상세 조회", description = "로그인 없이 조회할 수 있습니다.")
-    public BaseResponseEntity<PostDetailResponseVo> getPost(@PathVariable String postId) {
-        return BaseResponseEntity.ok(postVoMapper.toPostDetailResponseVo(getPostUseCase.getPost(postId)));
+    public BaseResponseEntity<PostDetailResponseVo> getPost(@PathVariable @Pattern(regexp = UuidFormat.REGEX) String postUuid) {
+        return BaseResponseEntity.ok(postVoMapper.toPostDetailResponseVo(getPostUseCase.getPost(postUuid)));
     }
 
     @PostMapping
@@ -86,21 +89,21 @@ public class PostController {
         return BaseResponseEntity.created(postVoMapper.toPostDetailResponseVo(result), "게시글을 생성했습니다.");
     }
 
-    @PatchMapping("/{postId}")
+    @PatchMapping("/{postUuid}")
     @Operation(summary = "게시글 수정")
     public BaseResponseEntity<PostDetailResponseVo> updatePost(
-            @PathVariable String postId, @Valid @RequestBody UpdatePostRequestVo request,
+            @PathVariable @Pattern(regexp = UuidFormat.REGEX) String postUuid, @Valid @RequestBody UpdatePostRequestVo request,
             @Parameter(hidden = true) @RequestHeader("X-Account-Id") String accountId) {
-        PostDetailResultDto result = updatePostUseCase.updatePost(postId, postVoMapper.toUpdatePostDto(request), authorUuid(accountId));
+        PostDetailResultDto result = updatePostUseCase.updatePost(postUuid, postVoMapper.toUpdatePostDto(request), authorUuid(accountId));
         return BaseResponseEntity.ok(postVoMapper.toPostDetailResponseVo(result), "게시글을 수정했습니다.");
     }
 
-    @DeleteMapping("/{postId}")
+    @DeleteMapping("/{postUuid}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "게시글 삭제")
-    public void deletePost(@PathVariable String postId,
+    public void deletePost(@PathVariable @Pattern(regexp = UuidFormat.REGEX) String postUuid,
             @Parameter(hidden = true) @RequestHeader("X-Account-Id") String accountId) {
-        deletePostUseCase.deletePost(postId, authorUuid(accountId));
+        deletePostUseCase.deletePost(postUuid, authorUuid(accountId));
     }
 
     private String authorUuid(String accountId) {

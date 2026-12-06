@@ -18,7 +18,7 @@ public class CreatePostService implements CreatePostUseCase {
 
     @Override
     public PostDetailResultDto createPost(CreatePostRequestDto request, String authorUuid) {
-        PostDomain post = PostDomain.create(request.getBoardId(), request.getCategoryId(),
+        PostDomain post = PostDomain.create(request.getBoardUuid(), request.getCategoryUuid(),
                 authorUuid, request.getTitle(), request.getContent());
         return postRepository.save(post);
     }

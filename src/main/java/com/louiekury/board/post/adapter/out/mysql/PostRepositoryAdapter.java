@@ -37,13 +37,13 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
     @Transactional
     public PostDetailResultDto save(PostDomain post) {
         PostEntity entity = jdbc.sql("""
-                SELECT b.id AS board_id, c.id AS category_id
+                SELECT b.uuid AS board_uuid, c.uuid AS category_uuid
                 FROM board b CROSS JOIN category c
                 WHERE b.uuid = :board AND c.uuid = :category FOR SHARE
                 """)
                 .param("board", post.getBoardUuid())
                 .param("category", post.getCategoryUuid())
-                .query((row, index) -> postEntityMapper.toPost(post, row.getLong("board_id"), row.getLong("category_id")))
+                .query((row, index) -> postEntityMapper.toPost(post, row.getString("board_uuid"), row.getString("category_uuid")))
                 .optional().orElseThrow(PostTargetNotFoundException::new);
         postRepository.saveAndFlush(entity);
         return postReadRepository.findDetail(post.getUuid());
@@ -51,8 +51,8 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
 
     @Override
     @Transactional
-    public PostDetailResultDto update(String postId, String authorUuid, UpdatePostRequestDto request) {
-        PostEntity post = findOwnedPost(postId, authorUuid);
+    public PostDetailResultDto update(String postUuid, String authorUuid, UpdatePostRequestDto request) {
+        PostEntity post = findOwnedPost(postUuid, authorUuid);
         post.update(request.getTitle(), request.getContent(), PostDomain.now().toLocalDateTime());
         postRepository.flush();
         return postReadRepository.findDetail(post.getUuid());
@@ -60,24 +60,24 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
 
     @Override
     @Transactional
-    public void delete(String postId, String authorUuid) {
-        findOwnedPost(postId, authorUuid).softDelete(PostDomain.now().toLocalDateTime());
+    public void delete(String postUuid, String authorUuid) {
+        findOwnedPost(postUuid, authorUuid).softDelete(PostDomain.now().toLocalDateTime());
     }
 
-    private PostEntity findOwnedPost(String postId, String authorUuid) {
-        return postRepository.findByUuidAndAuthorUuidAndDeletedAtIsNull(postId, authorUuid)
+    private PostEntity findOwnedPost(String postUuid, String authorUuid) {
+        return postRepository.findByUuidAndAuthorUuidAndDeletedAtIsNull(postUuid, authorUuid)
                 .orElseThrow(PostNotFoundException::new);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<PostDetailResultDto> findPosts(String boardUuid, String categoryId, Pageable page) {
-        return postReadRepository.findPosts(boardUuid, categoryId, page);
+    public Page<PostDetailResultDto> findPosts(String boardUuid, String categoryUuid, Pageable page) {
+        return postReadRepository.findPosts(boardUuid, categoryUuid, page);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PostDetailResultDto findPost(String postId) {
-        return postReadRepository.findDetail(postId);
+    public PostDetailResultDto findPost(String postUuid) {
+        return postReadRepository.findDetail(postUuid);
     }
 }

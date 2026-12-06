@@ -6,8 +6,8 @@ import lombok.Value;
 @Value
 public class PostSummaryResponseVo {
 
-    String postId;
-    String boardId;
+    String postUuid;
+    String boardUuid;
     Category category;
     String title;
     Author author;
@@ -16,13 +16,13 @@ public class PostSummaryResponseVo {
 
     @Value
     public static class Category {
-        String categoryId;
+        String categoryUuid;
         String name;
     }
 
     @Value
     public static class Author {
-        String memberId;
+        String memberUuid;
         String nickname;
         Object profileMedia;
     }

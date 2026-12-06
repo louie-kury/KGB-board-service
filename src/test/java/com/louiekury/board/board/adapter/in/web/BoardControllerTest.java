@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -46,6 +47,13 @@ class BoardControllerTest {
     private GetBoardsUseCase getBoardsUseCase;
 
     @Test
+    void rejectsNumericBoardKeyBeforeDeleting() throws Exception {
+        mvc.perform(delete("/api/boards/1"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(deleteBoardUseCase);
+    }
+
+    @Test
     @DisplayName("게시판이 없으면 로그인 없이 빈 목록을 조회한다")
     void returnsEmptyList() throws Exception {
         when(getBoardsUseCase.getBoards()).thenReturn(List.of());
@@ -67,7 +75,7 @@ class BoardControllerTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value(201))
             .andExpect(jsonPath("$.message").value("게시판을 생성했습니다."))
-            .andExpect(jsonPath("$.data.uuid").value(uuid))
+            .andExpect(jsonPath("$.data.boardUuid").value(uuid))
             .andExpect(jsonPath("$.data.id").doesNotHaveJsonPath())
             .andExpect(jsonPath("$.data.boardId").doesNotHaveJsonPath())
             .andExpect(jsonPath("$.data.name").value("자유게시판"));

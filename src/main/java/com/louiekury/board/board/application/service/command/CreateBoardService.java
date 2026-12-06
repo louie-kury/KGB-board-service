@@ -26,7 +26,7 @@ public class CreateBoardService implements CreateBoardUseCase {
             throw new BoardNameAlreadyExistsException();
         }
         boardRepository.save(board);
-        return new BoardResultDto(board.getBoardId(), board.getName());
+        return new BoardResultDto(board.getBoardUuid(), board.getName());
     }
 
 }

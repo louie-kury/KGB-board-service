@@ -25,6 +25,6 @@ public class UpdateBoardService implements UpdateBoardUseCase {
         BoardDomain.validateName(name);
         BoardDomain board = boardRepository.updateName(uuid, name)
                 .orElseThrow(BoardNotFoundException::new);
-        return new BoardResultDto(board.getBoardId(), board.getName());
+        return new BoardResultDto(board.getBoardUuid(), board.getName());
     }
 }
