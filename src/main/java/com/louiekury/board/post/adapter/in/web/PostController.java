@@ -66,9 +66,8 @@ public class PostController {
     @Operation(summary = "게시글 목록 조회", description = "로그인 없이 최신순으로 조회합니다.")
     public BaseResponseEntity<PostPageResponseVo> getPosts(
             @RequestParam @Pattern(regexp = UuidFormat.REGEX) String boardUuid,
-            @RequestParam(required = false) @Pattern(regexp = UuidFormat.REGEX) String categoryUuid,
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        var posts = getPostsUseCase.getPosts(boardUuid, categoryUuid, page, size);
+        var posts = getPostsUseCase.getPosts(boardUuid, page, size);
         return BaseResponseEntity.ok(postVoMapper.toPostPageResponseVo(posts));
     }
 

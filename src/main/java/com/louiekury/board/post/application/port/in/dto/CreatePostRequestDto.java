@@ -8,7 +8,6 @@ import lombok.Getter;
 public class CreatePostRequestDto {
 
     private final String boardUuid;
-    private final String categoryUuid;
     private final String title;
     private final String content;
 }

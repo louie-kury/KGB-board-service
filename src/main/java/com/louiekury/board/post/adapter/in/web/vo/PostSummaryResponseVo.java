@@ -8,17 +8,10 @@ public class PostSummaryResponseVo {
 
     String postUuid;
     String boardUuid;
-    Category category;
     String title;
     Author author;
     OffsetDateTime createdAt;
     OffsetDateTime updatedAt;
-
-    @Value
-    public static class Category {
-        String categoryUuid;
-        String name;
-    }
 
     @Value
     public static class Author {

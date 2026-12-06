@@ -10,8 +10,6 @@ public class PostDetailResultDto {
 
     private final String postUuid;
     private final String boardUuid;
-    private final String categoryUuid;
-    private final String categoryName;
     private final String authorUuid;
     private final String nickname;
     private final String title;

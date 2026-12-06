@@ -130,14 +130,11 @@ class BoardMySqlIntegrationTest {
     @DisplayName("게시글이 참조하는 게시판은 409를 반환하고 게시판과 글을 보존한다")
     void keepsBoardWithPosts() throws Exception {
         String uuid = insertTestBoard();
-        String category = UUID.randomUUID().toString();
         String post = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO category (uuid, name) VALUES (?, ?)", category, name);
         jdbc.update("""
-            INSERT INTO post (uuid, board_uuid, category_uuid, author_uuid, title, content, created_at)
-            SELECT ?, b.uuid, c.uuid, ?, 'test', 'test', NOW()
-            FROM board b CROSS JOIN category c WHERE b.uuid = ? AND c.uuid = ?
-            """, post, UUID.randomUUID().toString(), uuid, category);
+            INSERT INTO post (uuid, board_uuid, author_uuid, title, content, created_at)
+            VALUES (?, ?, ?, 'test', 'test', NOW())
+            """, post, uuid, UUID.randomUUID().toString());
 
         mvc.perform(delete("/api/boards/{boardUuid}", uuid))
             .andExpect(status().isConflict())

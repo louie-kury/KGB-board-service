@@ -6,7 +6,7 @@ import org.springframework.data.domain.Pageable;
 
 public interface PostQueryPort {
 
-    Page<PostDetailResultDto> findPosts(String boardUuid, String categoryUuid, Pageable page);
+    Page<PostDetailResultDto> findPosts(String boardUuid, Pageable page);
 
     PostDetailResultDto findPost(String postUuid);
 }

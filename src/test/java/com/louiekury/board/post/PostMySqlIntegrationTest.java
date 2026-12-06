@@ -47,27 +47,23 @@ class PostMySqlIntegrationTest {
     @Autowired private ObjectMapper json;
 
     private final String boardUuid = UUID.randomUUID().toString();
-    private final String categoryUuid = UUID.randomUUID().toString();
     private final String title = "테스트-" + boardUuid;
 
     @BeforeEach
     void insertTargets() {
         jdbc.update("INSERT INTO member_nickname (member_uuid, nickname) VALUES (?, ?)", AUTHOR_UUID, "글쓴이");
         jdbc.update("INSERT INTO board (uuid, name) VALUES (?, ?)", boardUuid, "게시판-" + boardUuid);
-        jdbc.update("INSERT INTO category (uuid, name) VALUES (?, ?)", categoryUuid, "카테고리-" + categoryUuid);
     }
 
     @Test
-    void createsPostWithHeaderAuthorAndPersistsForeignKeys() throws Exception {
-        var response = create(AUTHOR_UUID.toUpperCase(Locale.ROOT), Map.of("boardUuid", boardUuid, "categoryUuid", categoryUuid,
+    void createsPostWithHeaderAuthorAndBoardUuid() throws Exception {
+        var response = create(AUTHOR_UUID.toUpperCase(Locale.ROOT), Map.of("boardUuid", boardUuid,
                 "title", title, "content", "반갑습니다.", "authorUuid", UUID.randomUUID().toString()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value(201))
                 .andExpect(jsonPath("$..id").isEmpty())
                 .andExpect(jsonPath("$..postId").isEmpty())
                 .andExpect(jsonPath("$.data.boardUuid").value(boardUuid))
-                .andExpect(jsonPath("$.data.category.categoryUuid").value(categoryUuid))
-                .andExpect(jsonPath("$.data.category.name").value("카테고리-" + categoryUuid))
                 .andExpect(jsonPath("$.data.author.memberUuid").value(AUTHOR_UUID))
                 .andExpect(jsonPath("$.data.author.nickname").value("글쓴이"))
                 .andExpect(jsonPath("$.data.title").value(title))
@@ -82,27 +78,24 @@ class PostMySqlIntegrationTest {
         String createdAt = JsonPath.read(response, "$.data.createdAt");
         var stored = jdbc.queryForObject("""
                 SELECT p.created_at FROM post p JOIN board b ON b.uuid = p.board_uuid
-                JOIN category c ON c.uuid = p.category_uuid
-                WHERE p.uuid = ? AND b.uuid = ? AND c.uuid = ? AND p.author_uuid = ?
+                WHERE p.uuid = ? AND b.uuid = ? AND p.author_uuid = ?
                   AND p.title = ? AND p.content = ? AND p.updated_at IS NULL AND p.deleted_at IS NULL
-                """, java.time.LocalDateTime.class, uuid, boardUuid, categoryUuid, AUTHOR_UUID, title, "반갑습니다.");
+                """, java.time.LocalDateTime.class, uuid, boardUuid, AUTHOR_UUID, title, "반갑습니다.");
         assertThat(stored).isEqualTo(OffsetDateTime.parse(createdAt).toLocalDateTime());
     }
 
     @Test
     void createsPostBeforeAuthorsNicknameIsAvailable() throws Exception {
-        create(OTHER_AUTHOR_UUID, Map.of("boardUuid", boardUuid, "categoryUuid", categoryUuid,
+        create(OTHER_AUTHOR_UUID, Map.of("boardUuid", boardUuid,
                 "title", title, "content", "첫 게시글"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.author.memberUuid").value(OTHER_AUTHOR_UUID))
                 .andExpect(jsonPath("$.data.author.nickname").value("알 수 없는 사용자"));
     }
 
-    @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void rejectsMissingTarget(boolean missingBoard) throws Exception {
-        create(AUTHOR_UUID, Map.of("boardUuid", missingBoard ? UUID.randomUUID().toString() : boardUuid,
-                "categoryUuid", missingBoard ? categoryUuid : UUID.randomUUID().toString(), "title", title, "content", "본문"))
+    @Test
+    void rejectsMissingBoard() throws Exception {
+        create(AUTHOR_UUID, Map.of("boardUuid", UUID.randomUUID().toString(), "title", title, "content", "본문"))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.status").value(404));
         assertNoPost();
     }
@@ -111,7 +104,7 @@ class PostMySqlIntegrationTest {
     @NullAndEmptySource
     @ValueSource(strings = {" ", "invalid", "1-1-1-1-1"})
     void rejectsMissingOrInvalidAccountId(String accountId) throws Exception {
-        create(accountId, Map.of("boardUuid", boardUuid, "categoryUuid", categoryUuid, "title", title, "content", "본문"))
+        create(accountId, Map.of("boardUuid", boardUuid, "title", title, "content", "본문"))
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.status").value(401));
         assertNoPost();
     }
@@ -121,12 +114,21 @@ class PostMySqlIntegrationTest {
     void rejectsNonUuidResourceIdentifiers(String invalid) throws Exception {
         mvc.perform(get("/api/posts/{postUuid}", invalid)).andExpect(status().isBadRequest());
         mvc.perform(get("/api/posts").param("boardUuid", invalid)).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("categoryUuid", invalid))
+        edit(invalid, AUTHOR_UUID, Map.of("title", "수정")).andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/posts/{postUuid}", invalid).header("X-Account-Id", AUTHOR_UUID))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("categoryId", invalid))
+        create(AUTHOR_UUID, Map.of("boardUuid", invalid, "title", title, "content", "본문"))
                 .andExpect(status().isBadRequest());
-        create(AUTHOR_UUID, Map.of("boardUuid", boardUuid, "categoryUuid", invalid, "title", title, "content", "본문"))
+    }
+
+    @Test
+    void requiresBoardUuidForListingAndCreatingPosts() throws Exception {
+        mvc.perform(get("/api/posts").param("boardId", "42")).andExpect(status().isBadRequest());
+        create(AUTHOR_UUID, Map.of("boardId", 42, "title", title, "content", "본문"))
                 .andExpect(status().isBadRequest());
+        create(AUTHOR_UUID, Map.of("boardUuid", 42, "title", title, "content", "본문"))
+                .andExpect(status().isBadRequest());
+        assertNoPost();
     }
 
     @Test
@@ -151,10 +153,10 @@ class PostMySqlIntegrationTest {
 
     @Test
     void rejectsOversizedTitleAndUnsupportedAttachments() throws Exception {
-        create(AUTHOR_UUID, Map.of("boardUuid", boardUuid, "categoryUuid", categoryUuid,
+        create(AUTHOR_UUID, Map.of("boardUuid", boardUuid,
                 "title", "a".repeat(201), "content", "본문"))
                 .andExpect(status().isBadRequest());
-        create(AUTHOR_UUID, Map.of("boardUuid", boardUuid, "categoryUuid", categoryUuid,
+        create(AUTHOR_UUID, Map.of("boardUuid", boardUuid,
                 "title", title, "content", "본문", "mediaIds", List.of("file")))
                 .andExpect(status().isBadRequest());
         assertNoPost();
@@ -163,7 +165,7 @@ class PostMySqlIntegrationTest {
     @Test
     void rejectsInvalidContent() throws Exception {
         for (String content : new String[]{" ", "한".repeat(21846)}) {
-            create(AUTHOR_UUID, Map.of("boardUuid", boardUuid, "categoryUuid", categoryUuid, "title", title, "content", content))
+            create(AUTHOR_UUID, Map.of("boardUuid", boardUuid, "title", title, "content", content))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.status").value(400));
         }
         assertNoPost();
@@ -177,7 +179,6 @@ class PostMySqlIntegrationTest {
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(jsonPath("$.data.postUuid").value(uuid))
                 .andExpect(jsonPath("$.data.boardUuid").value(boardUuid))
-                .andExpect(jsonPath("$.data.category.categoryUuid").value(categoryUuid))
                 .andExpect(jsonPath("$.data.author.memberUuid").value(AUTHOR_UUID))
                 .andExpect(jsonPath("$.data.title").value("바뀐 제목"))
                 .andExpect(jsonPath("$.data.content").value("원래 본문"))
@@ -249,16 +250,16 @@ class PostMySqlIntegrationTest {
     }
 
     @Test
-    void listsByBoardAndCategoryWithStablePagesAndNoBody() throws Exception {
+    void listsOnlyTheRequestedBoardWithStablePagesAndNoBody() throws Exception {
         String first = createTestPost();
         String second = createTestPost();
-        String otherCategory = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO category (uuid, name) VALUES (?, ?)", otherCategory, otherCategory);
-        create(AUTHOR_UUID, Map.of("boardUuid", boardUuid, "categoryUuid", otherCategory, "title", title, "content", "다른 카테고리"))
+        String otherBoard = UUID.randomUUID().toString();
+        jdbc.update("INSERT INTO board (uuid, name) VALUES (?, ?)", otherBoard, otherBoard);
+        create(AUTHOR_UUID, Map.of("boardUuid", otherBoard, "title", title, "content", "다른 게시판의 글"))
                 .andExpect(status().isCreated());
         jdbc.update("UPDATE post SET created_at = '2026-01-01 12:00:00' WHERE uuid IN (?, ?)", first, second);
 
-        mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("categoryUuid", categoryUuid).param("size", "1"))
+        mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("size", "1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[0].postUuid").value(second))
                 .andExpect(jsonPath("$.data.content[0].author.nickname").value("글쓴이"))
@@ -269,13 +270,13 @@ class PostMySqlIntegrationTest {
                 .andExpect(jsonPath("$.data.page").value(0)).andExpect(jsonPath("$.data.size").value(1))
                 .andExpect(jsonPath("$.data.totalElements").value(2)).andExpect(jsonPath("$.data.totalPages").value(2))
                 .andExpect(jsonPath("$.data.hasNext").value(true));
-        mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("categoryUuid", categoryUuid)
+        mvc.perform(get("/api/posts").param("boardUuid", boardUuid)
                         .param("page", "1").param("size", "1"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.content[0].postUuid").value(first))
                 .andExpect(jsonPath("$.data.hasNext").value(false));
         mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("page", "3").param("size", "1"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.content").isEmpty())
-                .andExpect(jsonPath("$.data.totalElements").value(3));
+                .andExpect(jsonPath("$.data.totalElements").value(2));
     }
 
     @Test
@@ -298,13 +299,10 @@ class PostMySqlIntegrationTest {
                 .andExpect(jsonPath("$.data.totalPages").value(0)).andExpect(jsonPath("$.data.size").value(20));
         mvc.perform(get("/api/posts")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/posts").param("boardUuid", " ")).andExpect(status().isBadRequest());
-        mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("categoryUuid", "")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("page", "-1")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("size", "101")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("size", "x")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/posts").param("boardUuid", UUID.randomUUID().toString())).andExpect(status().isNotFound());
-        mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("categoryUuid", UUID.randomUUID().toString()))
-                .andExpect(status().isNotFound());
         String uuid = createTestPost();
         mvc.perform(delete("/api/posts/{postUuid}", uuid).header("X-Account-Id", AUTHOR_UUID))
                 .andExpect(status().isNoContent());
@@ -316,7 +314,7 @@ class PostMySqlIntegrationTest {
     }
 
     private String createTestPost() throws Exception {
-        var response = create(AUTHOR_UUID, Map.of("boardUuid", boardUuid, "categoryUuid", categoryUuid,
+        var response = create(AUTHOR_UUID, Map.of("boardUuid", boardUuid,
                 "title", title, "content", "원래 본문")).andExpect(status().isCreated()).andReturn().getResponse();
         entityManager.clear();
         return JsonPath.read(response.getContentAsString(StandardCharsets.UTF_8), "$.data.postUuid");

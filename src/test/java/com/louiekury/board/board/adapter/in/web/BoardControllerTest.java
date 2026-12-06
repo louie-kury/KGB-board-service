@@ -23,6 +23,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -46,11 +47,14 @@ class BoardControllerTest {
     @MockitoBean
     private GetBoardsUseCase getBoardsUseCase;
 
-    @Test
-    void rejectsNumericBoardKeyBeforeDeleting() throws Exception {
-        mvc.perform(delete("/api/boards/1"))
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "1-1-1-1-1"})
+    void rejectsNonUuidBoardKeysBeforeWriting(String invalid) throws Exception {
+        mvc.perform(patch("/api/boards/{boardUuid}", invalid).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"게시판\"}"))
                 .andExpect(status().isBadRequest());
-        verifyNoInteractions(deleteBoardUseCase);
+        mvc.perform(delete("/api/boards/{boardUuid}", invalid)).andExpect(status().isBadRequest());
+        verifyNoInteractions(updateBoardUseCase, deleteBoardUseCase);
     }
 
     @Test

@@ -17,16 +17,15 @@ public class PostDomain {
 
     private final String uuid;
     private final String boardUuid;
-    private final String categoryUuid;
     private final String authorUuid;
     private final String title;
     private final String content;
     private final OffsetDateTime createdAt;
 
-    public static PostDomain create(String boardUuid, String categoryUuid, String authorUuid, String title, String content) {
+    public static PostDomain create(String boardUuid, String authorUuid, String title, String content) {
         validateTitle(title);
         validateContent(content);
-        return new PostDomain(UUID.randomUUID().toString(), boardUuid, categoryUuid, authorUuid, title, content, now());
+        return new PostDomain(UUID.randomUUID().toString(), boardUuid, authorUuid, title, content, now());
     }
 
     public static void validateUpdate(String title, String content) {

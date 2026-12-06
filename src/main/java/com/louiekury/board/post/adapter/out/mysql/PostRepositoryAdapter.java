@@ -36,16 +36,10 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
     @Override
     @Transactional
     public PostDetailResultDto save(PostDomain post) {
-        PostEntity entity = jdbc.sql("""
-                SELECT b.uuid AS board_uuid, c.uuid AS category_uuid
-                FROM board b CROSS JOIN category c
-                WHERE b.uuid = :board AND c.uuid = :category FOR SHARE
-                """)
-                .param("board", post.getBoardUuid())
-                .param("category", post.getCategoryUuid())
-                .query((row, index) -> postEntityMapper.toPost(post, row.getString("board_uuid"), row.getString("category_uuid")))
+        String boardUuid = jdbc.sql("SELECT uuid FROM board WHERE uuid = :board FOR SHARE")
+                .param("board", post.getBoardUuid()).query(String.class)
                 .optional().orElseThrow(PostTargetNotFoundException::new);
-        postRepository.saveAndFlush(entity);
+        postRepository.saveAndFlush(postEntityMapper.toPost(post, boardUuid));
         return postReadRepository.findDetail(post.getUuid());
     }
 
@@ -71,8 +65,8 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
 
     @Override
     @Transactional(readOnly = true)
-    public Page<PostDetailResultDto> findPosts(String boardUuid, String categoryUuid, Pageable page) {
-        return postReadRepository.findPosts(boardUuid, categoryUuid, page);
+    public Page<PostDetailResultDto> findPosts(String boardUuid, Pageable page) {
+        return postReadRepository.findPosts(boardUuid, page);
     }
 
     @Override
