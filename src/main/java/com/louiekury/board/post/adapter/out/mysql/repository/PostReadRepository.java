@@ -20,12 +20,14 @@ public class PostReadRepository {
 
     private static final String FIELDS = """
             SELECT p.uuid AS post_uuid, p.board_uuid, p.author_uuid,
+                   c.uuid AS category_uuid, c.name AS category_name,
                    COALESCE(n.nickname, '알 수 없는 사용자') AS nickname,
                    p.title, p.created_at, p.updated_at,
             """;
 
     private static final String JOINS = """
              FROM post p
+             LEFT JOIN category c ON c.uuid = p.category_uuid
              LEFT JOIN member_nickname n ON n.member_uuid = p.author_uuid
             """;
 
@@ -39,7 +41,7 @@ public class PostReadRepository {
         this.jdbc = jdbc;
     }
 
-    public Page<PostDetailResultDto> findPosts(String boardUuid, Pageable page) {
+    public Page<PostDetailResultDto> findPosts(String boardUuid, Pageable page, boolean sortByLikes) {
         jdbc.sql("SELECT 1 FROM board WHERE uuid = :uuid").param("uuid", boardUuid)
                 .query(Integer.class).optional().orElseThrow(PostTargetNotFoundException::new);
         long total = jdbc.sql("SELECT COUNT(*) FROM post p " + BOARD_FILTER)
@@ -48,8 +50,9 @@ public class PostReadRepository {
             return new PageImpl<>(List.of(), page, total);
         }
 
+        String likesOrder = sortByLikes ? "(SELECT COUNT(*) FROM post_like l WHERE l.post_uuid = p.uuid) DESC, " : "";
         var posts = jdbc.sql(FIELDS + "NULL AS content " + JOINS + BOARD_FILTER
-                        + " ORDER BY p.created_at DESC, p.id DESC LIMIT :size OFFSET :offset")
+                        + " ORDER BY " + likesOrder + "p.created_at DESC, p.id DESC LIMIT :size OFFSET :offset")
                 .param("board", boardUuid)
                 .param("size", page.getPageSize()).param("offset", page.getOffset())
                 .query(this::toResult).list();
@@ -65,6 +68,7 @@ public class PostReadRepository {
     private PostDetailResultDto toResult(ResultSet row, int index) throws SQLException {
         return PostDetailResultDto.builder()
                 .postUuid(row.getString("post_uuid")).boardUuid(row.getString("board_uuid"))
+                .categoryUuid(row.getString("category_uuid")).categoryName(row.getString("category_name"))
                 .authorUuid(row.getString("author_uuid")).nickname(row.getString("nickname"))
                 .title(row.getString("title")).content(row.getString("content"))
                 .createdAt(timestamp(row, "created_at")).updatedAt(timestamp(row, "updated_at"))

@@ -6,7 +6,9 @@ import org.springframework.data.domain.Pageable;
 
 public interface PostQueryPort {
 
-    Page<PostDetailResultDto> findPosts(String boardUuid, Pageable page);
+    Page<PostDetailResultDto> findPostsByPopular(String boardUuid, Pageable page);
+
+    Page<PostDetailResultDto> findPostsByLatest(String boardUuid, Pageable page);
 
     PostDetailResultDto findPost(String postUuid);
 }

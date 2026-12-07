@@ -280,6 +280,24 @@ class PostMySqlIntegrationTest {
     }
 
     @Test
+    void ordersPopularPostsByLikesThenNewest() throws Exception {
+        String mostLiked = createTestPost();
+        String older = createTestPost();
+        String newest = createTestPost();
+        jdbc.update("UPDATE post SET created_at = '2026-01-01 12:00:00' WHERE board_uuid = ?", boardUuid);
+        jdbc.update("INSERT INTO post_like (post_uuid, actor_uuid, actor_role, created_at) VALUES (?, ?, 'CAREGIVER', NOW())",
+                mostLiked, AUTHOR_UUID);
+
+        mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("sort", "popular"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].postUuid").value(mostLiked))
+                .andExpect(jsonPath("$.data.content[1].postUuid").value(newest))
+                .andExpect(jsonPath("$.data.content[2].postUuid").value(older));
+        mvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("sort", "unknown"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void readsPublicDetailWithoutLogin() throws Exception {
         String uuid = createTestPost();
 

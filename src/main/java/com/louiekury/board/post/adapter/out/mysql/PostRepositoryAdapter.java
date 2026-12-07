@@ -65,8 +65,14 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
 
     @Override
     @Transactional(readOnly = true)
-    public Page<PostDetailResultDto> findPosts(String boardUuid, Pageable page) {
-        return postReadRepository.findPosts(boardUuid, page);
+    public Page<PostDetailResultDto> findPostsByLatest(String boardUuid, Pageable page) {
+        return postReadRepository.findPosts(boardUuid, page, false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<PostDetailResultDto> findPostsByPopular(String boardUuid, Pageable page) {
+        return postReadRepository.findPosts(boardUuid, page, true);
     }
 
     @Override

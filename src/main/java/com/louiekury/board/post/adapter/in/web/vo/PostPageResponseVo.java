@@ -5,7 +5,6 @@ import lombok.Value;
 
 @Value
 public class PostPageResponseVo {
-
     List<PostSummaryResponseVo> content;
     int page;
     int size;
