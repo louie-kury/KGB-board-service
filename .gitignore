@@ -38,3 +38,5 @@ out/
 .vscode/
 
 deploy/runtime.env
+
+.env
