@@ -2,8 +2,14 @@ services:
   board-service:
     image: ${DEPLOY_IMAGE:?Set DEPLOY_IMAGE}
     container_name: board-service
-    env_file:
-      - ${RUNTIME_ENV_FILE:?Set RUNTIME_ENV_FILE}
+    environment:
+      SPRING_APPLICATION_NAME: "${SPRING_APPLICATION_NAME:-board-service}"
+      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:?}"
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      DB_HOST: "${DATA_SERVER_HOST:?}"
+      MYSQL_USER: "${REMOTE_DB_USER:?}"
+      MYSQL_PASSWORD: "${REMOTE_DB_PASSWORD:?}"
+      EUREKA_SERVER_URL: "${EUREKA_SERVER_URL:-http://eureka:8761/eureka/}"
     networks: [app]
 networks:
   app:
