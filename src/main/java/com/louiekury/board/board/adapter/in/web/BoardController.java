@@ -17,7 +17,6 @@ import com.louiekury.board.common.UuidFormat;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
 import java.util.List;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,7 +31,6 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "게시판")
 @RestController
 @RequestMapping("/api/boards")
-@RequiredArgsConstructor
 public class BoardController {
 
     private final CreateBoardUseCase createBoardUseCase;
@@ -40,6 +38,16 @@ public class BoardController {
     private final UpdateBoardUseCase updateBoardUseCase;
     private final BoardVoMapper boardVoMapper;
     private final GetBoardsUseCase getBoardsUseCase;
+
+    public BoardController(CreateBoardUseCase createBoardUseCase, DeleteBoardUseCase deleteBoardUseCase,
+                           UpdateBoardUseCase updateBoardUseCase, BoardVoMapper boardVoMapper,
+                           GetBoardsUseCase getBoardsUseCase) {
+        this.createBoardUseCase = createBoardUseCase;
+        this.deleteBoardUseCase = deleteBoardUseCase;
+        this.updateBoardUseCase = updateBoardUseCase;
+        this.boardVoMapper = boardVoMapper;
+        this.getBoardsUseCase = getBoardsUseCase;
+    }
 
     @SecurityRequirements
     @Operation(summary = "게시판 목록 조회", description = "로그인 없이 게시판 목록을 조회합니다.")
@@ -69,4 +77,5 @@ public class BoardController {
     public void deleteBoard(@PathVariable @Pattern(regexp = UuidFormat.REGEX) String boardUuid) {
         deleteBoardUseCase.deleteBoard(boardUuid);
     }
+
 }
