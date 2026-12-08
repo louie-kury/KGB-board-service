@@ -16,9 +16,6 @@ public class GetPostsRequestVo {
     private String boardUuid;
 
     @Pattern(regexp = UuidFormat.REGEX)
-    private String categoryUuid;
-
-    @Pattern(regexp = UuidFormat.REGEX)
     private String authorUuid;
 
     @Schema(description = "본문 또는 작성자 닉네임에 포함된 검색어")

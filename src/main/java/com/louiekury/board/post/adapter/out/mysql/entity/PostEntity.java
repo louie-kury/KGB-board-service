@@ -29,9 +29,6 @@ public class PostEntity {
     @Column(name = "board_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
     private String boardUuid;
 
-    @Column(name = "category_uuid", length = 36, columnDefinition = "CHAR(36)")
-    private String categoryUuid;
-
     @Column(name = "author_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
     private String authorUuid;
 
@@ -53,11 +50,10 @@ public class PostEntity {
     @Column(name = "hidden_at", insertable = false, updatable = false)
     private LocalDateTime hiddenAt;
 
-    public PostEntity(String uuid, String boardUuid, String categoryUuid, String authorUuid,
+    public PostEntity(String uuid, String boardUuid, String authorUuid,
                       String title, String content, LocalDateTime createdAt) {
         this.uuid = uuid;
         this.boardUuid = boardUuid;
-        this.categoryUuid = categoryUuid;
         this.authorUuid = authorUuid;
         this.title = title;
         this.content = content;

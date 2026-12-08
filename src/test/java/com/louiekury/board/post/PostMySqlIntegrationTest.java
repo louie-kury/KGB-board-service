@@ -2,7 +2,6 @@ package com.louiekury.board.post;
 
 import com.jayway.jsonpath.JsonPath;
 import com.louiekury.board.board.adapter.out.mysql.entity.BoardEntity;
-import com.louiekury.board.post.adapter.out.mysql.entity.CategoryEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.MemberNicknameEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.PostEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.PostLikeEntity;
@@ -16,7 +15,6 @@ import jakarta.persistence.Table;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -60,12 +58,10 @@ class PostMySqlIntegrationTest {
     @Autowired private ObjectMapper objectMapper;
 
     private final String boardUuid = UUID.randomUUID().toString();
-    private final String categoryUuid = UUID.randomUUID().toString();
     private final String title = "테스트-" + boardUuid;
 
     @BeforeEach
     void insertTargets() {
-        entityManager.persist(new CategoryEntity(categoryUuid, categoryUuid));
         entityManager.persist(new MemberNicknameEntity(AUTHOR_UUID, "글쓴이"));
         entityManager.persist(new BoardEntity(boardUuid, "게시판-" + boardUuid));
     }
@@ -87,8 +83,7 @@ class PostMySqlIntegrationTest {
                 .andExpect(jsonPath("$.data.likeCount").value(0))
                 .andExpect(jsonPath("$.data.commentCount").value(0))
                 .andExpect(jsonPath("$.data.likedByMe").value(false))
-                .andExpect(jsonPath("$.data.category.categoryUuid").value(categoryUuid))
-                .andExpect(jsonPath("$.data.category.name").value(categoryUuid))
+                .andExpect(jsonPath("$.data.category").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.updatedAt").hasJsonPath())
                 .andExpect(jsonPath("$.data.media").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.author.profileMedia").doesNotHaveJsonPath())
@@ -175,23 +170,22 @@ class PostMySqlIntegrationTest {
                 apiDocsResultActions.andExpect(jsonPath("$.components.schemas." + responseSchema + ".properties." + field).exists());
             }
         }
-        for (String filter : List.of("categoryUuid", "authorUuid", "q", "sort", "page", "size")) {
+        for (String filter : List.of("boardUuid", "authorUuid", "q", "sort", "page", "size")) {
             apiDocsResultActions.andExpect(jsonPath("$.paths['/api/posts'].get.parameters[?(@.name == '" + filter + "')]").isNotEmpty());
         }
         apiDocsResultActions.andExpect(jsonPath("$.paths['/api/posts'].get.parameters[?(@.in == 'header')]").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/posts'].get.parameters[?(@.name == 'categoryUuid')]").isEmpty())
+                .andExpect(jsonPath("$.components.schemas.CreatePostRequestVo.properties.categoryUuid").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.components.schemas.PostDetailResponseVo.properties.postUuid").exists())
                 .andExpect(jsonPath("$.paths['/api/posts'].post.responses['201']").exists())
                 .andExpect(jsonPath("$.paths['/api/posts/{postUuid}'].delete.responses['204']").exists());
     }
 
     @Test
-    void rejectsOversizedTitleAndUnknownCategory() throws Exception {
+    void rejectsOversizedTitle() throws Exception {
         create(AUTHOR_UUID, Map.of("boardUuid", boardUuid,
                 "title", "a".repeat(201), "content", "본문"))
                 .andExpect(status().isBadRequest());
-        create(AUTHOR_UUID, Map.of("boardUuid", boardUuid,
-                "title", title, "content", "본문", "categoryUuid", UUID.randomUUID().toString()))
-                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
         assertNoPost();
     }
 
@@ -327,29 +321,23 @@ class PostMySqlIntegrationTest {
     }
 
     @Test
-    void combinesCategoryAuthorAndLiteralContentOrNicknameSearchBeforeCountingPages() throws Exception {
+    void combinesAuthorAndLiteralContentOrNicknameSearchBeforeCountingPages() throws Exception {
         String matchingPostUuid = createTestPost();
         edit(matchingPostUuid, AUTHOR_UUID, Map.of("content", "특가 10%_할인")).andExpect(status().isOk());
-        String otherCategoryUuid = UUID.randomUUID().toString();
-        entityManager.persist(new CategoryEntity(otherCategoryUuid, otherCategoryUuid));
-        create(AUTHOR_UUID, Map.of("boardUuid", boardUuid, "categoryUuid", otherCategoryUuid,
-                "title", title, "content", "특가 10%_할인")).andExpect(status().isCreated());
         create(OTHER_AUTHOR_UUID, Map.of("boardUuid", boardUuid, "title", title, "content", "특가 10%_할인"))
                 .andExpect(status().isCreated());
         create(AUTHOR_UUID, Map.of("boardUuid", boardUuid, "title", "특가 10%_할인", "content", "특가 100원"))
                 .andExpect(status().isCreated());
 
         for (String sort : List.of("latest", "popular")) {
-            mockMvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("categoryUuid", categoryUuid)
+            mockMvc.perform(get("/api/posts").param("boardUuid", boardUuid)
                             .param("authorUuid", AUTHOR_UUID).param("q", "%_").param("sort", sort).param("size", "1"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data.content[0].postUuid").value(matchingPostUuid))
                     .andExpect(jsonPath("$.data.totalElements").value(1)).andExpect(jsonPath("$.data.hasNext").value(false));
         }
         mockMvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("q", "글쓴이").param("page", "20"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.content").isEmpty())
-                .andExpect(jsonPath("$.data.totalElements").value(3));
-        mockMvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("categoryUuid", UUID.randomUUID().toString()))
-                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+                .andExpect(jsonPath("$.data.totalElements").value(2));
     }
 
     @Test
@@ -402,14 +390,15 @@ class PostMySqlIntegrationTest {
     @Test
     void readsAndEditsExistingPost() throws Exception {
         String postUuid = UUID.randomUUID().toString();
-        entityManager.persist(new PostEntity(postUuid, boardUuid, categoryUuid, AUTHOR_UUID,
+        entityManager.persist(new PostEntity(postUuid, boardUuid, AUTHOR_UUID,
                 title, "기존 본문", LocalDateTime.of(2025, 1, 1, 12, 0)));
         entityManager.flush();
         entityManager.clear();
 
         mockMvc.perform(get("/api/posts/{postUuid}", postUuid))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.content").value("기존 본문"));
+                .andExpect(jsonPath("$.data.content").value("기존 본문"))
+                .andExpect(jsonPath("$.data.category").doesNotHaveJsonPath());
         edit(postUuid, AUTHOR_UUID, Map.of("content", "수정한 본문"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content").value("수정한 본문"));
@@ -451,15 +440,6 @@ class PostMySqlIntegrationTest {
                 .andExpect(jsonPath("$.data.totalElements").value(0));
         mockMvc.perform(get("/api/posts/{postUuid}", postUuid)).andExpect(status().isNotFound());
         mockMvc.perform(get("/api/posts/{postUuid}", UUID.randomUUID().toString())).andExpect(status().isNotFound());
-    }
-
-    @Test
-    void requiresCategoryWhenCreatingPost() throws Exception {
-        mockMvc.perform(post("/api/posts").header("X-Account-Id", AUTHOR_UUID)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsBytes(Map.of("boardUuid", boardUuid, "title", title, "content", "본문"))))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
-        assertNoPost();
     }
 
     @Test
@@ -538,10 +518,8 @@ class PostMySqlIntegrationTest {
     }
 
     private ResultActions create(String accountUuid, Map<String, Object> requestBody) throws Exception {
-        Map<String, Object> categorizedRequestBody = new HashMap<>(requestBody);
-        categorizedRequestBody.putIfAbsent("categoryUuid", categoryUuid);
         MockHttpServletRequestBuilder mockHttpServletRequestBuilder = post("/api/posts")
-                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(categorizedRequestBody));
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(requestBody));
         if (accountUuid != null) {
             mockHttpServletRequestBuilder.header("X-Account-Id", accountUuid);
         }

@@ -13,10 +13,6 @@ public class CreatePostRequestVo {
     private String boardUuid;
 
     @NotBlank
-    @Pattern(regexp = UuidFormat.REGEX)
-    private String categoryUuid;
-
-    @NotBlank
     @CodePointLength(max = 200)
     private String title;
 
