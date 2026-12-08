@@ -2,7 +2,6 @@ package com.louiekury.board.board;
 
 import com.jayway.jsonpath.JsonPath;
 import com.louiekury.board.board.adapter.out.mysql.entity.BoardEntity;
-import com.louiekury.board.post.adapter.out.mysql.entity.CategoryEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.PostEntity;
 import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
@@ -144,9 +143,7 @@ class BoardMySqlIntegrationTest {
     void keepsBoardWithPosts() throws Exception {
         String boardUuid = insertTestBoard();
         String postUuid = UUID.randomUUID().toString();
-        String categoryUuid = UUID.randomUUID().toString();
-        entityManager.persist(new CategoryEntity(categoryUuid, categoryUuid));
-        entityManager.persist(new PostEntity(postUuid, boardUuid, categoryUuid, UUID.randomUUID().toString(),
+        entityManager.persist(new PostEntity(postUuid, boardUuid, UUID.randomUUID().toString(),
                 "test", "test", LocalDateTime.now()));
 
         mockMvc.perform(delete("/api/boards/{boardUuid}", boardUuid))

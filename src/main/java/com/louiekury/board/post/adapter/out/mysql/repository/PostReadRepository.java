@@ -14,7 +14,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface PostReadRepository extends Repository<PostEntity, Long> {
     String FIELDS = """
-            select p.uuid as postUuid, p.boardUuid as boardUuid, c.uuid as categoryUuid, c.name as categoryName,
+            select p.uuid as postUuid, p.boardUuid as boardUuid,
                    p.authorUuid as authorUuid, coalesce(n.nickname, '알 수 없는 사용자') as nickname,
                    p.title as title, p.createdAt as createdAt, p.updatedAt as updatedAt,
                    (select count(l) from PostLikeEntity l where l.postUuid = p.uuid) as likeCount,
@@ -27,24 +27,22 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
             """;
     String JOINS = """
              from PostEntity p
-             left join CategoryEntity c on c.uuid = p.categoryUuid
              left join MemberNicknameEntity n on n.memberUuid = p.authorUuid
             """;
     String PUBLIC_POST = "p.deletedAt is null and p.hiddenAt is null";
     String BOARD_FILTER = " where " + PUBLIC_POST + """
              and p.boardUuid = :boardUuid
-             and (:categoryUuid is null or p.categoryUuid = :categoryUuid)
              and (:authorUuid is null or p.authorUuid = :authorUuid)
              and (:keyword is null or locate(:keyword, p.content) > 0
                   or locate(:keyword, coalesce(n.nickname, '알 수 없는 사용자')) > 0)
             """;
 
     @Query("select count(p) " + JOINS + BOARD_FILTER)
-    long countPosts(@Param("boardUuid") String boardUuid, @Param("categoryUuid") String categoryUuid,
+    long countPosts(@Param("boardUuid") String boardUuid,
                     @Param("authorUuid") String authorUuid, @Param("keyword") String keyword);
 
     @Query(FIELDS + JOINS + BOARD_FILTER)
-    List<PostView> findPosts(@Param("boardUuid") String boardUuid, @Param("categoryUuid") String categoryUuid,
+    List<PostView> findPosts(@Param("boardUuid") String boardUuid,
                              @Param("authorUuid") String authorUuid, @Param("keyword") String keyword,
                              @Param("accountUuid") String accountUuid, Pageable pageable);
 
@@ -54,8 +52,6 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
     interface PostView {
         String getPostUuid();
         String getBoardUuid();
-        String getCategoryUuid();
-        String getCategoryName();
         String getAuthorUuid();
         String getNickname();
         String getTitle();
@@ -68,7 +64,6 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
 
         default PostResponseDto toResponseDto() {
             return PostResponseDto.builder().postUuid(getPostUuid()).boardUuid(getBoardUuid())
-                    .categoryUuid(getCategoryUuid()).categoryName(getCategoryName())
                     .authorUuid(getAuthorUuid()).nickname(getNickname()).title(getTitle()).content(getContent())
                     .likeCount(getLikeCount()).commentCount(getCommentCount()).likedByMe(getLikedByMe())
                     .createdAt(timestamp(getCreatedAt())).updatedAt(timestamp(getUpdatedAt())).build();
