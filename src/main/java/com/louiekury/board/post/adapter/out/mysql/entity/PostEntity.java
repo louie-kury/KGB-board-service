@@ -11,8 +11,6 @@ import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
@@ -37,10 +35,6 @@ public class PostEntity {
     @Column(name = "author_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
     private String authorUuid;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "creation_snapshot", columnDefinition = "JSON", updatable = false)
-    private PostCreationSnapshot postCreationSnapshot;
-
     @Column(nullable = false, length = 200)
     private String title;
 
@@ -60,7 +54,7 @@ public class PostEntity {
     private LocalDateTime hiddenAt;
 
     public PostEntity(String uuid, String boardUuid, String categoryUuid, String authorUuid,
-                      String title, String content, LocalDateTime createdAt, PostCreationSnapshot postCreationSnapshot) {
+                      String title, String content, LocalDateTime createdAt) {
         this.uuid = uuid;
         this.boardUuid = boardUuid;
         this.categoryUuid = categoryUuid;
@@ -68,7 +62,6 @@ public class PostEntity {
         this.title = title;
         this.content = content;
         this.createdAt = createdAt;
-        this.postCreationSnapshot = postCreationSnapshot;
     }
 
     public void update(String title, String content, LocalDateTime updatedAt) {

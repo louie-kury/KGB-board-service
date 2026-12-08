@@ -147,7 +147,7 @@ class BoardMySqlIntegrationTest {
         String categoryUuid = UUID.randomUUID().toString();
         entityManager.persist(new CategoryEntity(categoryUuid, categoryUuid));
         entityManager.persist(new PostEntity(postUuid, boardUuid, categoryUuid, UUID.randomUUID().toString(),
-                "test", "test", LocalDateTime.now(), null));
+                "test", "test", LocalDateTime.now()));
 
         mockMvc.perform(delete("/api/boards/{boardUuid}", boardUuid))
             .andExpect(status().isConflict())
