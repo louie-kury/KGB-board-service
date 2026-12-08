@@ -32,10 +32,6 @@ docker compose --env-file .env -f deploy/service.yml up
 
 배포는 이 저장소의 `deploy/service.yml` 만 사용하고, 네트워크 `louiekury-network` 에 붙습니다. 프로젝트 이름은 `deploy-service` 입니다. 바꾸려면 변수 `COMPOSE_PROJECT_NAME`, `DOCKER_NETWORK` 를 둡니다.
 
-## 게시글 카테고리 제거 배포
-
-기존 스키마에서 `post.category_uuid`는 필수입니다. 기존 카테고리와 게시글별 연결 정보를 보관하려면 먼저 백업합니다. 이전 버전의 board 서비스를 중지한 뒤 [카테고리 제거 SQL](../db/migrations/remove_post_categories.sql)을 적용하고 새 버전을 시작합니다. 게시글 행은 유지됩니다. 공통 초기화 SQL로 새 DB를 구성할 때도 시드 입력을 마친 뒤 이 마이그레이션을 적용합니다.
-
 ## 배포 확인
 
 Actions 에서 개발 PC 배포 또는 운영 EC2 배포가 성공했는지 확인합니다. 실패 로그에는 비어 있는 키 이름만 나오고 값은 나오지 않습니다.
