@@ -5,6 +5,7 @@ import com.louiekury.board.post.application.port.in.dto.CreatePostRequestDto;
 import com.louiekury.board.post.application.port.in.dto.CreatePostResponseDto;
 import com.louiekury.board.post.application.port.out.PostRepositoryPort;
 import com.louiekury.board.post.domain.model.PostDomain;
+import java.util.Objects;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -18,7 +19,7 @@ public class CreatePostService implements CreatePostUseCase {
     @Override
     public CreatePostResponseDto createPost(CreatePostRequestDto createPostRequestDto) {
         PostDomain postDomain = PostDomain.create(createPostRequestDto.getBoardUuid().toString(),
-                createPostRequestDto.getAccountUuid().toString(),
+                Objects.toString(createPostRequestDto.getCategoryUuid(), null), createPostRequestDto.getAccountUuid().toString(),
                 createPostRequestDto.getTitle(), createPostRequestDto.getContent());
         return new CreatePostResponseDto(postRepositoryPort.save(postDomain));
     }

@@ -143,7 +143,7 @@ class BoardMySqlIntegrationTest {
     void keepsBoardWithPosts() throws Exception {
         String boardUuid = insertTestBoard();
         String postUuid = UUID.randomUUID().toString();
-        entityManager.persist(new PostEntity(postUuid, boardUuid, UUID.randomUUID().toString(),
+        entityManager.persist(new PostEntity(postUuid, boardUuid, null, UUID.randomUUID().toString(),
                 "test", "test", LocalDateTime.now()));
 
         mockMvc.perform(delete("/api/boards/{boardUuid}", boardUuid))

@@ -1,6 +1,7 @@
 package com.louiekury.board.post.adapter.in.web.mapper;
 
 import com.louiekury.board.post.adapter.in.web.vo.AuthorResponseVo;
+import com.louiekury.board.post.adapter.in.web.vo.CategoryResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.CreatePostRequestVo;
 import com.louiekury.board.post.adapter.in.web.vo.CreatePostResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.GetPostDetailResponseVo;
@@ -23,8 +24,10 @@ import org.springframework.stereotype.Component;
 public class PostVoMapper {
 
     public CreatePostRequestDto toCreatePostDto(CreatePostRequestVo createPostRequestVo, UUID accountUuid) {
+        String categoryUuid = createPostRequestVo.getCategoryUuid();
         return CreatePostRequestDto.builder()
                 .boardUuid(UUID.fromString(createPostRequestVo.getBoardUuid()))
+                .categoryUuid(categoryUuid == null ? null : UUID.fromString(categoryUuid))
                 .content(createPostRequestVo.getContent())
                 .title(createPostRequestVo.getTitle())
                 .accountUuid(accountUuid)
@@ -47,7 +50,7 @@ public class PostVoMapper {
 
     public GetPostsRequestDto toGetPostsRequestDto(GetPostsRequestVo getPostsRequestVo, UUID accountUuid) {
         return GetPostsRequestDto.builder().boardUuid(getPostsRequestVo.getBoardUuid())
-                .authorUuid(getPostsRequestVo.getAuthorUuid())
+                .authorUuid(getPostsRequestVo.getAuthorUuid()).categoryUuid(getPostsRequestVo.getCategoryUuid())
                 .keyword(getPostsRequestVo.getQ()).accountUuid(accountUuid == null ? null : accountUuid.toString())
                 .page(getPostsRequestVo.getPage()).size(getPostsRequestVo.getSize()).sort(getPostsRequestVo.getSort()).build();
     }
@@ -70,7 +73,9 @@ public class PostVoMapper {
     private PostSummaryResponseVo toSummaryVo(PostResponseDto postResponseDto) {
         AuthorResponseVo authorResponseVo = new AuthorResponseVo(
                 UUID.fromString(postResponseDto.getAuthorUuid()), postResponseDto.getNickname());
-        return new PostSummaryResponseVo(postResponseDto.getPostUuid(), postResponseDto.getBoardUuid(),
+        CategoryResponseVo categoryResponseVo = postResponseDto.getCategoryUuid() == null ? null
+                : new CategoryResponseVo(postResponseDto.getCategoryUuid(), postResponseDto.getCategoryName());
+        return new PostSummaryResponseVo(postResponseDto.getPostUuid(), postResponseDto.getBoardUuid(), categoryResponseVo,
                 postResponseDto.getTitle(), authorResponseVo, postResponseDto.getCreatedAt(), postResponseDto.getUpdatedAt());
     }
 }
