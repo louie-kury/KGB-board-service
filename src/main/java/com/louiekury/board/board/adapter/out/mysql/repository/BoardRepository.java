@@ -14,12 +14,18 @@ public interface BoardRepository extends JpaRepository<BoardEntity, Long> {
 
     List<BoardEntity> findAllByOrderByIdAsc();
 
+    boolean existsByUuid(String boardUuid);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("select b from BoardEntity b where b.uuid = :boardUuid")
+    Optional<BoardEntity> findForPostCreation(@Param("boardUuid") String boardUuid);
+
     boolean existsByName(String name);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<BoardEntity> findByUuid(String uuid);
+    Optional<BoardEntity> findByUuid(String boardUuid);
 
     @Modifying
     @Query("delete from BoardEntity board where board.uuid = :uuid")
-    int deleteByUuid(@Param("uuid") String uuid);
+    int deleteByUuid(@Param("uuid") String boardUuid);
 }

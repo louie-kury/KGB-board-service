@@ -33,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BoardControllerTest {
 
     @Autowired
-    private MockMvc mvc;
+    private MockMvc mockMvc;
 
     @MockitoBean
     private CreateBoardUseCase createBoardUseCase;
@@ -49,11 +49,11 @@ class BoardControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"1", "1-1-1-1-1"})
-    void rejectsNonUuidBoardKeysBeforeWriting(String invalid) throws Exception {
-        mvc.perform(patch("/api/boards/{boardUuid}", invalid).contentType(MediaType.APPLICATION_JSON)
+    void rejectsNonUuidBoardKeysBeforeWriting(String invalidBoardUuid) throws Exception {
+        mockMvc.perform(patch("/api/boards/{boardUuid}", invalidBoardUuid).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"게시판\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(delete("/api/boards/{boardUuid}", invalid)).andExpect(status().isBadRequest());
+        mockMvc.perform(delete("/api/boards/{boardUuid}", invalidBoardUuid)).andExpect(status().isBadRequest());
         verifyNoInteractions(updateBoardUseCase, deleteBoardUseCase);
     }
 
@@ -61,7 +61,7 @@ class BoardControllerTest {
     @DisplayName("게시판이 없으면 로그인 없이 빈 목록을 조회한다")
     void returnsEmptyList() throws Exception {
         when(getBoardsUseCase.getBoards()).thenReturn(List.of());
-        mvc.perform(get("/api/boards"))
+        mockMvc.perform(get("/api/boards"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data").isArray())
             .andExpect(jsonPath("$.data").isEmpty());
@@ -70,16 +70,16 @@ class BoardControllerTest {
     @Test
     @DisplayName("게시판 생성 결과의 공개 ID와 이름을 201로 반환한다")
     void createsBoard() throws Exception {
-        String uuid = "caec91f1-98ac-4486-9860-a703a8a8b4de";
-        when(createBoardUseCase.createBoard(argThat(request -> "자유게시판".equals(request.getName()))))
-            .thenReturn(new BoardResultDto(uuid, "자유게시판"));
+        String boardUuid = "caec91f1-98ac-4486-9860-a703a8a8b4de";
+        when(createBoardUseCase.createBoard(argThat(boardCreateRequestDto -> "자유게시판".equals(boardCreateRequestDto.getName()))))
+            .thenReturn(new BoardResultDto(boardUuid, "자유게시판"));
 
-        mvc.perform(post("/api/boards").contentType(MediaType.APPLICATION_JSON)
+        mockMvc.perform(post("/api/boards").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"자유게시판\"}"))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value(201))
             .andExpect(jsonPath("$.message").value("게시판을 생성했습니다."))
-            .andExpect(jsonPath("$.data.boardUuid").value(uuid))
+            .andExpect(jsonPath("$.data.boardUuid").value(boardUuid))
             .andExpect(jsonPath("$.data.id").doesNotHaveJsonPath())
             .andExpect(jsonPath("$.data.boardId").doesNotHaveJsonPath())
             .andExpect(jsonPath("$.data.name").value("자유게시판"));
@@ -88,8 +88,8 @@ class BoardControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {"{}", "{\"name\":\"  \"}"})
     @DisplayName("게시판 이름이 없거나 공백이면 생성 요청을 거부한다")
-    void rejectsMissingOrBlankName(String body) throws Exception {
-        assertInvalidRequest(body);
+    void rejectsMissingOrBlankName(String requestBody) throws Exception {
+        assertInvalidRequest(requestBody);
     }
 
     @Test
@@ -98,8 +98,8 @@ class BoardControllerTest {
         assertInvalidRequest("{\"name\":\"" + "가".repeat(101) + "\"}");
     }
 
-    private void assertInvalidRequest(String body) throws Exception {
-        mvc.perform(post("/api/boards").contentType(MediaType.APPLICATION_JSON).content(body))
+    private void assertInvalidRequest(String requestBody) throws Exception {
+        mockMvc.perform(post("/api/boards").contentType(MediaType.APPLICATION_JSON).content(requestBody))
             .andExpect(status().isBadRequest());
         verifyNoInteractions(createBoardUseCase);
     }

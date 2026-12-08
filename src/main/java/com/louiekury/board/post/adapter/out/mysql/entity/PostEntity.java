@@ -11,6 +11,8 @@ import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Entity
@@ -29,8 +31,15 @@ public class PostEntity {
     @Column(name = "board_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
     private String boardUuid;
 
+    @Column(name = "category_uuid", length = 36, columnDefinition = "CHAR(36)")
+    private String categoryUuid;
+
     @Column(name = "author_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
     private String authorUuid;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "creation_snapshot", columnDefinition = "JSON", updatable = false)
+    private PostCreationSnapshot postCreationSnapshot;
 
     @Column(nullable = false, length = 200)
     private String title;
@@ -47,14 +56,19 @@ public class PostEntity {
     @Column(name = "deleted_at", columnDefinition = "DATETIME")
     private LocalDateTime deletedAt;
 
-    public PostEntity(String uuid, String boardUuid, String authorUuid,
-                      String title, String content, LocalDateTime createdAt) {
+    @Column(name = "hidden_at", insertable = false, updatable = false)
+    private LocalDateTime hiddenAt;
+
+    public PostEntity(String uuid, String boardUuid, String categoryUuid, String authorUuid,
+                      String title, String content, LocalDateTime createdAt, PostCreationSnapshot postCreationSnapshot) {
         this.uuid = uuid;
         this.boardUuid = boardUuid;
+        this.categoryUuid = categoryUuid;
         this.authorUuid = authorUuid;
         this.title = title;
         this.content = content;
         this.createdAt = createdAt;
+        this.postCreationSnapshot = postCreationSnapshot;
     }
 
     public void update(String title, String content, LocalDateTime updatedAt) {

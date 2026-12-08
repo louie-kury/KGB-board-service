@@ -1,82 +1,81 @@
 package com.louiekury.board.post.adapter.out.mysql.repository;
 
-import com.louiekury.board.post.application.port.in.dto.PostDetailResultDto;
-import com.louiekury.board.post.domain.exception.PostNotFoundException;
-import com.louiekury.board.post.domain.exception.PostTargetNotFoundException;
+import com.louiekury.board.post.adapter.out.mysql.entity.PostEntity;
+import com.louiekury.board.post.application.port.in.dto.PostResponseDto;
 import com.louiekury.board.post.domain.model.PostDomain;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
+import java.util.Optional;
 import org.springframework.data.domain.Pageable;
-import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
-@Repository
-public class PostReadRepository {
-
-    private static final String FIELDS = """
-            SELECT p.uuid AS post_uuid, p.board_uuid, p.author_uuid,
-                   c.uuid AS category_uuid, c.name AS category_name,
-                   COALESCE(n.nickname, '알 수 없는 사용자') AS nickname,
-                   p.title, p.created_at, p.updated_at,
+public interface PostReadRepository extends Repository<PostEntity, Long> {
+    String FIELDS = """
+            select p.uuid as postUuid, p.boardUuid as boardUuid, c.uuid as categoryUuid, c.name as categoryName,
+                   p.authorUuid as authorUuid, coalesce(n.nickname, '알 수 없는 사용자') as nickname,
+                   p.title as title, p.createdAt as createdAt, p.updatedAt as updatedAt,
+                   (select count(l) from PostLikeEntity l where l.postUuid = p.uuid) as likeCount,
+                   (select count(cmt) from PostCommentEntity cmt
+                    where cmt.postUuid = p.uuid and cmt.deletedAt is null) as commentCount,
+                   case when :accountUuid is null then null
+                        when exists (select l.id from PostLikeEntity l
+                                     where l.postUuid = p.uuid and l.actorUuid = :accountUuid)
+                        then true else false end as likedByMe
+            """;
+    String JOINS = """
+             from PostEntity p
+             left join CategoryEntity c on c.uuid = p.categoryUuid
+             left join MemberNicknameEntity n on n.memberUuid = p.authorUuid
+            """;
+    String PUBLIC_POST = "p.deletedAt is null and p.hiddenAt is null";
+    String BOARD_FILTER = " where " + PUBLIC_POST + """
+             and p.boardUuid = :boardUuid
+             and (:categoryUuid is null or p.categoryUuid = :categoryUuid)
+             and (:authorUuid is null or p.authorUuid = :authorUuid)
+             and (:keyword is null or locate(:keyword, p.content) > 0
+                  or locate(:keyword, coalesce(n.nickname, '알 수 없는 사용자')) > 0)
             """;
 
-    private static final String JOINS = """
-             FROM post p
-             LEFT JOIN category c ON c.uuid = p.category_uuid
-             LEFT JOIN member_nickname n ON n.member_uuid = p.author_uuid
-            """;
+    @Query("select count(p) " + JOINS + BOARD_FILTER)
+    long countPosts(@Param("boardUuid") String boardUuid, @Param("categoryUuid") String categoryUuid,
+                    @Param("authorUuid") String authorUuid, @Param("keyword") String keyword);
 
-    private static final String BOARD_FILTER = """
-             WHERE p.deleted_at IS NULL AND p.board_uuid = :board
-            """;
+    @Query(FIELDS + JOINS + BOARD_FILTER)
+    List<PostView> findPosts(@Param("boardUuid") String boardUuid, @Param("categoryUuid") String categoryUuid,
+                             @Param("authorUuid") String authorUuid, @Param("keyword") String keyword,
+                             @Param("accountUuid") String accountUuid, Pageable pageable);
 
-    private final JdbcClient jdbc;
+    @Query(FIELDS + ", p.content as content " + JOINS + " where p.uuid = :postUuid and " + PUBLIC_POST)
+    Optional<PostView> findDetail(@Param("postUuid") String postUuid, @Param("accountUuid") String accountUuid);
 
-    public PostReadRepository(JdbcClient jdbc) {
-        this.jdbc = jdbc;
-    }
+    interface PostView {
+        String getPostUuid();
+        String getBoardUuid();
+        String getCategoryUuid();
+        String getCategoryName();
+        String getAuthorUuid();
+        String getNickname();
+        String getTitle();
+        String getContent();
+        long getLikeCount();
+        long getCommentCount();
+        Boolean getLikedByMe();
+        LocalDateTime getCreatedAt();
+        LocalDateTime getUpdatedAt();
 
-    public Page<PostDetailResultDto> findPosts(String boardUuid, Pageable page, boolean sortByLikes) {
-        jdbc.sql("SELECT 1 FROM board WHERE uuid = :uuid").param("uuid", boardUuid)
-                .query(Integer.class).optional().orElseThrow(PostTargetNotFoundException::new);
-        long total = jdbc.sql("SELECT COUNT(*) FROM post p " + BOARD_FILTER)
-                .param("board", boardUuid).query(Long.class).single();
-        if (page.getOffset() >= total) {
-            return new PageImpl<>(List.of(), page, total);
+        default PostResponseDto toResponseDto() {
+            return PostResponseDto.builder().postUuid(getPostUuid()).boardUuid(getBoardUuid())
+                    .categoryUuid(getCategoryUuid()).categoryName(getCategoryName())
+                    .authorUuid(getAuthorUuid()).nickname(getNickname()).title(getTitle()).content(getContent())
+                    .likeCount(getLikeCount()).commentCount(getCommentCount()).likedByMe(getLikedByMe())
+                    .createdAt(timestamp(getCreatedAt())).updatedAt(timestamp(getUpdatedAt())).build();
         }
 
-        String likesOrder = sortByLikes ? "(SELECT COUNT(*) FROM post_like l WHERE l.post_uuid = p.uuid) DESC, " : "";
-        var posts = jdbc.sql(FIELDS + "NULL AS content " + JOINS + BOARD_FILTER
-                        + " ORDER BY " + likesOrder + "p.created_at DESC, p.id DESC LIMIT :size OFFSET :offset")
-                .param("board", boardUuid)
-                .param("size", page.getPageSize()).param("offset", page.getOffset())
-                .query(this::toResult).list();
-        return new PageImpl<>(posts, page, total);
-    }
-
-    public PostDetailResultDto findDetail(String postUuid) {
-        return jdbc.sql(FIELDS + "p.content " + JOINS + " WHERE p.uuid = :uuid AND p.deleted_at IS NULL")
-                .param("uuid", postUuid)
-                .query(this::toResult).optional().orElseThrow(PostNotFoundException::new);
-    }
-
-    private PostDetailResultDto toResult(ResultSet row, int index) throws SQLException {
-        return PostDetailResultDto.builder()
-                .postUuid(row.getString("post_uuid")).boardUuid(row.getString("board_uuid"))
-                .categoryUuid(row.getString("category_uuid")).categoryName(row.getString("category_name"))
-                .authorUuid(row.getString("author_uuid")).nickname(row.getString("nickname"))
-                .title(row.getString("title")).content(row.getString("content"))
-                .createdAt(timestamp(row, "created_at")).updatedAt(timestamp(row, "updated_at"))
-                .build();
-    }
-
-    private OffsetDateTime timestamp(ResultSet row, String column) throws SQLException {
-        LocalDateTime value = row.getObject(column, LocalDateTime.class);
-        return value == null ? null : value.atZone(PostDomain.TIME_ZONE).toOffsetDateTime();
+        private static OffsetDateTime timestamp(LocalDateTime localDateTime) {
+            return localDateTime == null ? null : localDateTime.atZone(PostDomain.TIME_ZONE).toOffsetDateTime();
+        }
     }
 }

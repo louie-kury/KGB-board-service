@@ -59,16 +59,20 @@ public class BoardController {
     @Operation(summary = "게시판 생성")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BaseResponseEntity<BoardResponseVo> createBoard(@Valid @RequestBody BoardCreateRequestVo request) {
-        BoardResultDto result = createBoardUseCase.createBoard(boardVoMapper.toCreateRequestDto(request));
-        return BaseResponseEntity.created(boardVoMapper.toResponseVo(result), "게시판을 생성했습니다.");
+    public BaseResponseEntity<BoardResponseVo> createBoard(@Valid @RequestBody BoardCreateRequestVo boardCreateRequestVo) {
+        BoardResultDto boardResultDto = createBoardUseCase.createBoard(
+                boardVoMapper.toCreateRequestDto(boardCreateRequestVo));
+        return BaseResponseEntity.created(boardVoMapper.toResponseVo(boardResultDto), "게시판을 생성했습니다.");
     }
 
     @Operation(summary = "게시판 이름 수정")
     @PatchMapping("/{boardUuid}")
-    public BaseResponseEntity<BoardResponseVo> updateBoard(@PathVariable @Pattern(regexp = UuidFormat.REGEX) String boardUuid, @Valid @RequestBody BoardUpdateRequestVo request) {
-        BoardResultDto result = updateBoardUseCase.updateBoard(boardUuid, boardVoMapper.toUpdateRequestDto(request));
-        return BaseResponseEntity.ok(boardVoMapper.toResponseVo(result), "게시판 이름을 수정했습니다.");
+    public BaseResponseEntity<BoardResponseVo> updateBoard(
+            @PathVariable @Pattern(regexp = UuidFormat.REGEX) String boardUuid,
+            @Valid @RequestBody BoardUpdateRequestVo boardUpdateRequestVo) {
+        BoardResultDto boardResultDto = updateBoardUseCase.updateBoard(
+                boardUuid, boardVoMapper.toUpdateRequestDto(boardUpdateRequestVo));
+        return BaseResponseEntity.ok(boardVoMapper.toResponseVo(boardResultDto), "게시판 이름을 수정했습니다.");
     }
 
     @Operation(summary = "게시판 삭제")

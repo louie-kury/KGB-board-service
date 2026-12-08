@@ -12,21 +12,21 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CreateBoardService implements CreateBoardUseCase {
 
-    private final BoardRepositoryPort boardRepository;
+    private final BoardRepositoryPort boardRepositoryPort;
 
-    public CreateBoardService(BoardRepositoryPort boardRepository) {
-        this.boardRepository = boardRepository;
+    public CreateBoardService(BoardRepositoryPort boardRepositoryPort) {
+        this.boardRepositoryPort = boardRepositoryPort;
     }
 
     @Override
     @Transactional
-    public BoardResultDto createBoard(BoardCreateRequestDto request) {
-        BoardDomain board = BoardDomain.create(request.getName());
-        if (boardRepository.existsByName(board.getName())) {
+    public BoardResultDto createBoard(BoardCreateRequestDto boardCreateRequestDto) {
+        BoardDomain boardDomain = BoardDomain.create(boardCreateRequestDto.getName());
+        if (boardRepositoryPort.existsByName(boardDomain.getName())) {
             throw new BoardNameAlreadyExistsException();
         }
-        boardRepository.save(board);
-        return new BoardResultDto(board.getBoardUuid(), board.getName());
+        boardRepositoryPort.save(boardDomain);
+        return new BoardResultDto(boardDomain.getBoardUuid(), boardDomain.getName());
     }
 
 }

@@ -7,7 +7,6 @@ import com.louiekury.board.board.application.port.out.BoardRepositoryPort;
 import com.louiekury.board.board.domain.exception.BoardInUseException;
 import com.louiekury.board.board.domain.exception.BoardNameAlreadyExistsException;
 import com.louiekury.board.board.domain.model.BoardDomain;
-import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
@@ -35,11 +34,11 @@ public class BoardRepositoryAdapter implements BoardRepositoryPort, BoardQueryPo
     }
 
     @Override
-    public void save(BoardDomain board) {
+    public void save(BoardDomain boardDomain) {
         try {
-            boardRepository.saveAndFlush(boardEntityMapper.toBoard(board));
-        } catch (DataIntegrityViolationException exception) {
-            throw translateNameConflict(exception);
+            boardRepository.saveAndFlush(boardEntityMapper.toBoard(boardDomain));
+        } catch (DataIntegrityViolationException dataIntegrityViolationException) {
+            throw translateNameConflict(dataIntegrityViolationException);
         }
     }
 
@@ -49,38 +48,38 @@ public class BoardRepositoryAdapter implements BoardRepositoryPort, BoardQueryPo
     }
 
     @Override
-    public Optional<BoardDomain> updateName(String uuid, String name) {
+    public Optional<BoardDomain> updateName(String boardUuid, String name) {
         try {
-            return boardRepository.findByUuid(uuid).map(entity -> {
-                entity.updateName(name);
+            return boardRepository.findByUuid(boardUuid).map(boardEntity -> {
+                boardEntity.updateName(name);
                 boardRepository.flush();
-                return boardEntityMapper.toDomain(entity);
+                return boardEntityMapper.toDomain(boardEntity);
             });
-        } catch (DataIntegrityViolationException exception) {
-            throw translateNameConflict(exception);
+        } catch (DataIntegrityViolationException dataIntegrityViolationException) {
+            throw translateNameConflict(dataIntegrityViolationException);
         }
     }
 
-    private RuntimeException translateNameConflict(DataIntegrityViolationException exception) {
-        if (exception.getCause() instanceof ConstraintViolationException violation) {
-            String key = violation.getConstraintName();
-            if ("board.uk_board_name".equals(key) || "uk_board_name".equals(key)) {
-                return new BoardNameAlreadyExistsException(exception);
+    private RuntimeException translateNameConflict(DataIntegrityViolationException dataIntegrityViolationException) {
+        if (dataIntegrityViolationException.getCause() instanceof ConstraintViolationException constraintViolationException) {
+            String constraintName = constraintViolationException.getConstraintName();
+            if ("board.uk_board_name".equals(constraintName) || "uk_board_name".equals(constraintName)) {
+                return new BoardNameAlreadyExistsException(dataIntegrityViolationException);
             }
         }
-        return exception;
+        return dataIntegrityViolationException;
     }
 
     @Override
-    public boolean deleteByUuid(String uuid) {
+    public boolean deleteByUuid(String boardUuid) {
         try {
-            return boardRepository.deleteByUuid(uuid) > 0;
-        } catch (DataIntegrityViolationException exception) {
-            if (exception.getMostSpecificCause() instanceof SQLException sql
-                && sql.getErrorCode() == MYSQL_ROW_IS_REFERENCED) {
-                throw new BoardInUseException(exception);
+            return boardRepository.deleteByUuid(boardUuid) > 0;
+        } catch (DataIntegrityViolationException dataIntegrityViolationException) {
+            if (dataIntegrityViolationException.getCause() instanceof ConstraintViolationException constraintViolationException
+                && constraintViolationException.getErrorCode() == MYSQL_ROW_IS_REFERENCED) {
+                throw new BoardInUseException(dataIntegrityViolationException);
             }
-            throw exception;
+            throw dataIntegrityViolationException;
         }
     }
 }

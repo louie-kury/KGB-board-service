@@ -20,7 +20,7 @@ public class GetBoardsService implements GetBoardsUseCase {
     @Transactional(readOnly = true)
     public List<BoardResultDto> getBoards() {
         return boardQueryPort.getBoards().stream()
-                .map(board -> new BoardResultDto(board.getBoardUuid(), board.getName()))
+                .map(boardDomain -> new BoardResultDto(boardDomain.getBoardUuid(), boardDomain.getName()))
                 .toList();
     }
 }

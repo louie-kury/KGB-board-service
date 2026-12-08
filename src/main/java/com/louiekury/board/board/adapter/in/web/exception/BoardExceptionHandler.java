@@ -15,13 +15,13 @@ public class BoardExceptionHandler {
 
     @ExceptionHandler(BoardNotFoundException.class)
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    public BaseResponseEntity<Void> boardNotFound(BoardNotFoundException exception) {
-        return new BaseResponseEntity<>(HttpStatus.NOT_FOUND.value(), exception.getMessage(), null);
+    public BaseResponseEntity<Void> boardNotFound(BoardNotFoundException boardNotFoundException) {
+        return new BaseResponseEntity<>(HttpStatus.NOT_FOUND.value(), boardNotFoundException.getMessage(), null);
     }
 
     @ExceptionHandler({BoardInUseException.class, BoardNameAlreadyExistsException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
-    public BaseResponseEntity<Void> boardConflict(RuntimeException exception) {
-        return new BaseResponseEntity<>(HttpStatus.CONFLICT.value(), exception.getMessage(), null);
+    public BaseResponseEntity<Void> boardConflict(RuntimeException runtimeException) {
+        return new BaseResponseEntity<>(HttpStatus.CONFLICT.value(), runtimeException.getMessage(), null);
     }
 }
