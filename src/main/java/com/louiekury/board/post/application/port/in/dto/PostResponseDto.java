@@ -6,7 +6,7 @@ import lombok.Getter;
 
 @Getter
 @Builder
-public class PostDetailResultDto {
+public class PostResponseDto {
 
     private final String postUuid;
     private final String boardUuid;
@@ -16,6 +16,9 @@ public class PostDetailResultDto {
     private final String nickname;
     private final String title;
     private final String content;
+    private final long likeCount;
+    private final long commentCount;
+    private final Boolean likedByMe;
     private final OffsetDateTime createdAt;
     private final OffsetDateTime updatedAt;
 }

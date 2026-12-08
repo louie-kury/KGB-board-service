@@ -15,17 +15,22 @@ public class PostDomain {
 
     public static final ZoneId TIME_ZONE = ZoneId.of("Asia/Seoul");
 
-    private final String uuid;
+    private final String postUuid;
     private final String boardUuid;
+    private final String categoryUuid;
     private final String authorUuid;
     private final String title;
     private final String content;
     private final OffsetDateTime createdAt;
 
-    public static PostDomain create(String boardUuid, String authorUuid, String title, String content) {
+    public static PostDomain create(UUID idempotencyKey, String boardUuid, String categoryUuid, String authorUuid,
+                                    String title, String content) {
         validateTitle(title);
         validateContent(content);
-        return new PostDomain(UUID.randomUUID().toString(), boardUuid, authorUuid, title, content, now());
+        // 한 작성자의 재시도는 같은 게시글 UUID의 유일 제약으로 직렬화한다.
+        String postUuidSeed = authorUuid + ":" + idempotencyKey;
+        String postUuid = UUID.nameUUIDFromBytes(postUuidSeed.getBytes(StandardCharsets.UTF_8)).toString();
+        return new PostDomain(postUuid, boardUuid, categoryUuid, authorUuid, title, content, now());
     }
 
     public static void validateUpdate(String title, String content) {

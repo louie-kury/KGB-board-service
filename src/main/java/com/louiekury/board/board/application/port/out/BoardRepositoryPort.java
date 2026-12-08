@@ -6,11 +6,11 @@ import java.util.Optional;
 
 public interface BoardRepositoryPort {
 
-    void save(BoardDomain board);
+    void save(BoardDomain boardDomain);
 
     boolean existsByName(String name);
 
-    Optional<BoardDomain> updateName(String uuid, String name);
+    Optional<BoardDomain> updateName(String boardUuid, String name);
 
-    boolean deleteByUuid(String uuid);
+    boolean deleteByUuid(String boardUuid);
 }

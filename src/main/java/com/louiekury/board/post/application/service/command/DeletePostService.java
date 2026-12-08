@@ -7,14 +7,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class DeletePostService implements DeletePostUseCase {
 
-    private final PostRepositoryPort postRepository;
+    private final PostRepositoryPort postRepositoryPort;
 
-    public DeletePostService(PostRepositoryPort postRepository) {
-        this.postRepository = postRepository;
+    public DeletePostService(PostRepositoryPort postRepositoryPort) {
+        this.postRepositoryPort = postRepositoryPort;
     }
 
     @Override
     public void deletePost(String postUuid, String authorUuid) {
-        postRepository.delete(postUuid, authorUuid);
+        postRepositoryPort.delete(postUuid, authorUuid);
     }
 }

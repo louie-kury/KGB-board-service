@@ -10,5 +10,4 @@ public class AuthorResponseVo {
 
     private final UUID memberUuid;
     private final String nickname;
-    private final Object profileMedia;
 }

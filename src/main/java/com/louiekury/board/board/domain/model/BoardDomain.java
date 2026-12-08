@@ -23,7 +23,7 @@ public class BoardDomain {
         }
     }
 
-    public static BoardDomain fromPersistence(String uuid, String name) {
-        return new BoardDomain(uuid, name);
+    public static BoardDomain fromPersistence(String boardUuid, String name) {
+        return new BoardDomain(boardUuid, name);
     }
 }

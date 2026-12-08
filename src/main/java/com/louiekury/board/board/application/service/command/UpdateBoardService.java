@@ -12,19 +12,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UpdateBoardService implements UpdateBoardUseCase {
 
-    private final BoardRepositoryPort boardRepository;
+    private final BoardRepositoryPort boardRepositoryPort;
 
-    public UpdateBoardService(BoardRepositoryPort boardRepository) {
-        this.boardRepository = boardRepository;
+    public UpdateBoardService(BoardRepositoryPort boardRepositoryPort) {
+        this.boardRepositoryPort = boardRepositoryPort;
     }
 
     @Override
     @Transactional
-    public BoardResultDto updateBoard(String uuid, BoardUpdateRequestDto request) {
-        String name = request.getName();
+    public BoardResultDto updateBoard(String boardUuid, BoardUpdateRequestDto boardUpdateRequestDto) {
+        String name = boardUpdateRequestDto.getName();
         BoardDomain.validateName(name);
-        BoardDomain board = boardRepository.updateName(uuid, name)
+        BoardDomain boardDomain = boardRepositoryPort.updateName(boardUuid, name)
                 .orElseThrow(BoardNotFoundException::new);
-        return new BoardResultDto(board.getBoardUuid(), board.getName());
+        return new BoardResultDto(boardDomain.getBoardUuid(), boardDomain.getName());
     }
 }

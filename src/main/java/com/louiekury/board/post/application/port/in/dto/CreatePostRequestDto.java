@@ -1,5 +1,6 @@
 package com.louiekury.board.post.application.port.in.dto;
 
+import java.util.UUID;
 import lombok.Builder;
 import lombok.Getter;
 
@@ -7,7 +8,10 @@ import lombok.Getter;
 @Builder
 public class CreatePostRequestDto {
 
-    private final String boardUuid;
+    private final UUID boardUuid;
+    private final UUID categoryUuid;
+    private final UUID idempotencyKey;
     private final String title;
     private final String content;
+    private final UUID accountUuid;
 }
