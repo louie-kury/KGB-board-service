@@ -23,12 +23,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class PostVoMapper {
 
-    public CreatePostRequestDto toCreatePostDto(CreatePostRequestVo createPostRequestVo, UUID accountUuid,
-                                               String idempotencyKey) {
+    public CreatePostRequestDto toCreatePostDto(CreatePostRequestVo createPostRequestVo, UUID accountUuid) {
         return CreatePostRequestDto.builder()
                 .boardUuid(UUID.fromString(createPostRequestVo.getBoardUuid()))
                 .categoryUuid(UUID.fromString(createPostRequestVo.getCategoryUuid()))
-                .idempotencyKey(UUID.fromString(idempotencyKey))
                 .content(createPostRequestVo.getContent())
                 .title(createPostRequestVo.getTitle())
                 .accountUuid(accountUuid)

@@ -21,10 +21,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -39,9 +35,7 @@ import org.springframework.test.context.transaction.AfterTransaction;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,7 +57,6 @@ class PostMySqlIntegrationTest {
 
     @Autowired private EntityManager entityManager;
     @Autowired private MockMvc mockMvc;
-    @Autowired private TransactionTemplate transactionTemplate;
     @Autowired private ObjectMapper objectMapper;
 
     private final String boardUuid = UUID.randomUUID().toString();
@@ -72,11 +65,9 @@ class PostMySqlIntegrationTest {
 
     @BeforeEach
     void insertTargets() {
-        transactionTemplate.executeWithoutResult(status -> {
-            entityManager.persist(new CategoryEntity(categoryUuid, categoryUuid));
-            entityManager.persist(new MemberNicknameEntity(AUTHOR_UUID, "글쓴이"));
-            entityManager.persist(new BoardEntity(boardUuid, "게시판-" + boardUuid));
-        });
+        entityManager.persist(new CategoryEntity(categoryUuid, categoryUuid));
+        entityManager.persist(new MemberNicknameEntity(AUTHOR_UUID, "글쓴이"));
+        entityManager.persist(new BoardEntity(boardUuid, "게시판-" + boardUuid));
     }
 
     @Test
@@ -409,10 +400,10 @@ class PostMySqlIntegrationTest {
     }
 
     @Test
-    void readsAndEditsPostWithoutCreationSnapshot() throws Exception {
+    void readsAndEditsExistingPost() throws Exception {
         String postUuid = UUID.randomUUID().toString();
         entityManager.persist(new PostEntity(postUuid, boardUuid, categoryUuid, AUTHOR_UUID,
-                title, "기존 본문", LocalDateTime.of(2025, 1, 1, 12, 0), null));
+                title, "기존 본문", LocalDateTime.of(2025, 1, 1, 12, 0)));
         entityManager.flush();
         entityManager.clear();
 
@@ -463,73 +454,25 @@ class PostMySqlIntegrationTest {
     }
 
     @Test
-    void requiresCategoryAndCanonicalIdempotencyKey() throws Exception {
-        Map<String, String> requestBody = new HashMap<>(Map.of("boardUuid", boardUuid, "title", title, "content", "본문"));
-        String idempotencyKey = UUID.randomUUID().toString();
-        submit(AUTHOR_UUID, idempotencyKey, requestBody).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
-        requestBody.put("categoryUuid", categoryUuid);
-        submit(AUTHOR_UUID, null, requestBody).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
-        submit(AUTHOR_UUID, "1-1-1-1-1", requestBody).andExpect(status().isBadRequest());
+    void requiresCategoryWhenCreatingPost() throws Exception {
+        mockMvc.perform(post("/api/posts").header("X-Account-Id", AUTHOR_UUID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsBytes(Map.of("boardUuid", boardUuid, "title", title, "content", "본문"))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
         assertNoPost();
     }
 
     @Test
-    void replaysOriginalResponseAfterEditAndRejectsDifferentInput() throws Exception {
-        Map<String, String> requestBody = Map.of("boardUuid", boardUuid, "categoryUuid", categoryUuid, "title", title, "content", "본문");
-        String idempotencyKey = UUID.randomUUID().toString();
-        MockHttpServletResponse mockHttpServletResponse = submit(AUTHOR_UUID, idempotencyKey, requestBody)
-                .andExpect(status().isCreated()).andReturn().getResponse();
-        String responseBody = mockHttpServletResponse.getContentAsString(StandardCharsets.UTF_8);
-        String postUuid = JsonPath.read(responseBody, "$.data.postUuid");
-        assertThat(mockHttpServletResponse.containsHeader("Location")).isFalse();
-        edit(postUuid, AUTHOR_UUID, Map.of("title", "바뀐 제목")).andExpect(status().isOk());
-        entityManager.flush();
-        entityManager.clear();
-        submit(AUTHOR_UUID, idempotencyKey, requestBody).andExpect(status().isCreated()).andExpect(content().json(responseBody));
-        submit(OTHER_AUTHOR_UUID, idempotencyKey, requestBody).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.postUuid").value(org.hamcrest.Matchers.not(postUuid)));
-        Map<String, String> changedRequestBody = new HashMap<>(requestBody);
-        changedRequestBody.put("content", "다른 본문");
-        submit(AUTHOR_UUID, idempotencyKey, changedRequestBody).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("IDEMPOTENCY_CONFLICT"));
-    }
+    void identicalRegistrationsCreateTwoPosts() throws Exception {
+        String firstPostUuid = createTestPost();
+        String secondPostUuid = createTestPost();
 
-    @Test
-    @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    void concurrentRegistrationsWithOneKeyCreateOnePost() throws Exception {
-        ExecutorService executorService = Executors.newFixedThreadPool(4);
-        try {
-            String idempotencyKey = UUID.randomUUID().toString();
-            Map<String, String> requestBody = Map.of("boardUuid", boardUuid, "categoryUuid", categoryUuid, "title", title, "content", "본문");
-            Callable<String> registerPost = () -> {
-                MockHttpServletResponse mockHttpServletResponse = submit(AUTHOR_UUID, idempotencyKey, requestBody)
-                        .andExpect(status().isCreated()).andReturn().getResponse();
-                return JsonPath.read(mockHttpServletResponse.getContentAsString(StandardCharsets.UTF_8), "$.data.postUuid");
-            };
-            List<Future<String>> postUuidFutures = executorService.invokeAll(List.of(registerPost, registerPost, registerPost, registerPost));
-            String postUuid = postUuidFutures.get(0).get();
-            assertThat(postUuid).isNotBlank();
-            for (Future<String> postUuidFuture : postUuidFutures) {
-                assertThat(postUuidFuture.get()).isEqualTo(postUuid);
-            }
-            assertThat(entityManager.createQuery("select count(p) from PostEntity p where p.boardUuid = :boardUuid", Long.class)
-                    .setParameter("boardUuid", boardUuid).getSingleResult())
-                    .isOne();
-        } finally {
-            executorService.shutdownNow();
-            transactionTemplate.executeWithoutResult(status -> {
-                entityManager.createQuery("delete from PostEntity p where p.boardUuid = :uuid")
-                        .setParameter("uuid", boardUuid).executeUpdate();
-                entityManager.createQuery("delete from BoardEntity b where b.uuid = :uuid")
-                        .setParameter("uuid", boardUuid).executeUpdate();
-                entityManager.createQuery("delete from CategoryEntity c where c.uuid = :uuid")
-                        .setParameter("uuid", categoryUuid).executeUpdate();
-                entityManager.createQuery("delete from MemberNicknameEntity n where n.memberUuid = :uuid")
-                        .setParameter("uuid", AUTHOR_UUID).executeUpdate();
-            });
-        }
+        assertThat(secondPostUuid).isNotEqualTo(firstPostUuid);
+        mockMvc.perform(get("/api/posts").param("boardUuid", boardUuid))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalElements").value(2))
+                .andExpect(jsonPath("$.data.content[*].postUuid",
+                        org.hamcrest.Matchers.containsInAnyOrder(firstPostUuid, secondPostUuid)));
     }
 
     private PostEntity reloadPost(String postUuid) {
@@ -597,15 +540,8 @@ class PostMySqlIntegrationTest {
     private ResultActions create(String accountUuid, Map<String, Object> requestBody) throws Exception {
         Map<String, Object> categorizedRequestBody = new HashMap<>(requestBody);
         categorizedRequestBody.putIfAbsent("categoryUuid", categoryUuid);
-        return submit(accountUuid, UUID.randomUUID().toString(), categorizedRequestBody);
-    }
-
-    private ResultActions submit(String accountUuid, String idempotencyKey, Map<String, ?> requestBody) throws Exception {
         MockHttpServletRequestBuilder mockHttpServletRequestBuilder = post("/api/posts")
-                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(requestBody));
-        if (idempotencyKey != null) {
-            mockHttpServletRequestBuilder.header("Idempotency-Key", idempotencyKey);
-        }
+                .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsBytes(categorizedRequestBody));
         if (accountUuid != null) {
             mockHttpServletRequestBuilder.header("X-Account-Id", accountUuid);
         }

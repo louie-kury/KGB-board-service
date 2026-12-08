@@ -2,7 +2,6 @@ package com.louiekury.board.post.adapter.in.web.exception;
 
 import com.louiekury.board.post.adapter.in.web.vo.PostErrorResponseVo;
 import com.louiekury.board.post.domain.exception.InvalidPostFilterException;
-import com.louiekury.board.post.domain.exception.PostIdempotencyConflictException;
 import com.louiekury.board.post.adapter.in.web.PostController;
 import com.louiekury.board.post.domain.exception.PostNotFoundException;
 import com.louiekury.board.post.domain.exception.PostTargetNotFoundException;
@@ -72,12 +71,6 @@ public class PostExceptionHandler {
         }
         return ResponseEntity.badRequest().body(new PostErrorResponseVo(400, "VALIDATION_ERROR",
                 missingRequestHeaderException.getHeaderName() + " 헤더가 필요합니다."));
-    }
-
-    @ExceptionHandler(PostIdempotencyConflictException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public PostErrorResponseVo idempotencyConflict(PostIdempotencyConflictException postIdempotencyConflictException) {
-        return new PostErrorResponseVo(409, "IDEMPOTENCY_CONFLICT", postIdempotencyConflictException.getMessage());
     }
 
     @ExceptionHandler(ResponseStatusException.class)

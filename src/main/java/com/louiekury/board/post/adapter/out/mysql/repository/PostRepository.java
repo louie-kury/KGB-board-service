@@ -8,8 +8,6 @@ import org.springframework.data.jpa.repository.Lock;
 
 public interface PostRepository extends JpaRepository<PostEntity, Long> {
 
-    Optional<PostEntity> findByUuid(String postUuid);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<PostEntity> findByUuidAndAuthorUuidAndDeletedAtIsNull(String postUuid, String authorUuid);
 }

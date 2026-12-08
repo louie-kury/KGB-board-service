@@ -189,7 +189,6 @@ public class PostController {
      * POST /board-service/api/posts
      * 헤더  Authorization: Bearer <String> (필수)
      * 헤더  Content-Type: application/json (필수)
-     * 헤더  Idempotency-Key: UUID (필수, 같은 등록을 재시도할 때 재사용)
      * 본문
      * {
      *   "boardUuid": "UUID",      // 필수
@@ -230,9 +229,8 @@ public class PostController {
     @Operation(summary = "게시글 등록")
     public BaseResponseEntity<CreatePostResponseVo> createPost(
             @Parameter(hidden = true) @RequestHeader(ACCOUNT_HEADER) UUID accountUuid,
-            @RequestHeader("Idempotency-Key") @Pattern(regexp = UuidFormat.REGEX) String idempotencyKey, // 멱등성 키
             @Valid @RequestBody CreatePostRequestVo createPostRequestVo) {
-        CreatePostRequestDto createPostRequestDto = postVoMapper.toCreatePostDto(createPostRequestVo, accountUuid, idempotencyKey);
+        CreatePostRequestDto createPostRequestDto = postVoMapper.toCreatePostDto(createPostRequestVo, accountUuid);
         CreatePostResponseDto createPostResponseDto = createPostUseCase.createPost(createPostRequestDto);
         return BaseResponseEntity.created(postVoMapper.toCreatePostResponseVo(createPostResponseDto), "게시글을 생성했습니다.");
     }

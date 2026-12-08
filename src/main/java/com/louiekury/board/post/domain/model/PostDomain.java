@@ -23,13 +23,11 @@ public class PostDomain {
     private final String content;
     private final OffsetDateTime createdAt;
 
-    public static PostDomain create(UUID idempotencyKey, String boardUuid, String categoryUuid, String authorUuid,
+    public static PostDomain create(String boardUuid, String categoryUuid, String authorUuid,
                                     String title, String content) {
         validateTitle(title);
         validateContent(content);
-        // 한 작성자의 재시도는 같은 게시글 UUID의 유일 제약으로 직렬화한다.
-        String postUuidSeed = authorUuid + ":" + idempotencyKey;
-        String postUuid = UUID.nameUUIDFromBytes(postUuidSeed.getBytes(StandardCharsets.UTF_8)).toString();
+        String postUuid = UUID.randomUUID().toString();
         return new PostDomain(postUuid, boardUuid, categoryUuid, authorUuid, title, content, now());
     }
 
