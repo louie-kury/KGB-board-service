@@ -9,6 +9,7 @@ import lombok.Getter;
 public class CreatePostRequestDto {
 
     private final UUID boardUuid;
+    private final UUID categoryUuid;
     private final String title;
     private final String content;
     private final UUID accountUuid;

@@ -82,6 +82,7 @@ public class PostController {
      *       page: Integer (선택, 기본 0, 0 이상)
      *       size: Integer (선택, 기본 20, 1~100)
      *       sort: String (선택, latest=최신순·기본값, popular=좋아요순·동률이면 최신순)
+     *       categoryUuid: UUID (선택, 카테고리 필터)
      *       q: String (선택, 본문·작성자 검색)
      *       authorUuid: UUID (선택, 작성자 필터)
      * 본문  없음
@@ -98,6 +99,7 @@ public class PostController {
      *       {
      *         "postUuid": "UUID",
      *         "boardUuid": "UUID",
+     *         "category": {"categoryUuid": "UUID", "name": "String"} | null,
      *         "title": "String",
      *         "author": {
      *           "memberUuid": "UUID",
@@ -152,6 +154,7 @@ public class PostController {
      *   "data": {
      *     "postUuid": "UUID",
      *     "boardUuid": "UUID",
+     *     "category": {"categoryUuid": "UUID", "name": "String"} | null,
      *     "title": "String",
      *     "author": {
      *       "memberUuid": "UUID",
@@ -189,6 +192,7 @@ public class PostController {
      * 본문
      * {
      *   "boardUuid": "UUID",      // 필수
+     *   "categoryUuid": "UUID",   // 선택, 생략 또는 null 허용
      *   "title": "String",        // 필수, 1~200자
      *   "content": "String"       // 필수, UTF-8 최대 65,535바이트
      * }
@@ -203,6 +207,7 @@ public class PostController {
      *   "data": {
      *     "postUuid": "UUID",
      *     "boardUuid": "UUID",
+     *     "category": {"categoryUuid": "UUID", "name": "String"} | null,
      *     "title": "String",
      *     "author": {
      *       "memberUuid": "UUID",
@@ -256,6 +261,7 @@ public class PostController {
      *   "data": {
      *     "postUuid": "UUID",
      *     "boardUuid": "UUID",
+     *     "category": {"categoryUuid": "UUID", "name": "String"} | null,
      *     "title": "String",
      *     "author": {
      *       "memberUuid": "UUID",

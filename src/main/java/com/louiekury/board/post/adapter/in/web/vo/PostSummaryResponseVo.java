@@ -11,6 +11,8 @@ public final class PostSummaryResponseVo {
 
     private final String postUuid;
     private final String boardUuid;
+    @JsonProperty("category")
+    private final CategoryResponseVo categoryResponseVo;
     private final String title;
     @JsonProperty("author")
     private final AuthorResponseVo authorResponseVo;

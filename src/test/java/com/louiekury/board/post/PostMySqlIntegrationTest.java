@@ -83,7 +83,7 @@ class PostMySqlIntegrationTest {
                 .andExpect(jsonPath("$.data.likeCount").value(0))
                 .andExpect(jsonPath("$.data.commentCount").value(0))
                 .andExpect(jsonPath("$.data.likedByMe").value(false))
-                .andExpect(jsonPath("$.data.category").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.data.category").value(org.hamcrest.Matchers.nullValue()))
                 .andExpect(jsonPath("$.data.updatedAt").hasJsonPath())
                 .andExpect(jsonPath("$.data.media").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.author.profileMedia").doesNotHaveJsonPath())
@@ -174,8 +174,8 @@ class PostMySqlIntegrationTest {
             apiDocsResultActions.andExpect(jsonPath("$.paths['/api/posts'].get.parameters[?(@.name == '" + filter + "')]").isNotEmpty());
         }
         apiDocsResultActions.andExpect(jsonPath("$.paths['/api/posts'].get.parameters[?(@.in == 'header')]").isEmpty())
-                .andExpect(jsonPath("$.paths['/api/posts'].get.parameters[?(@.name == 'categoryUuid')]").isEmpty())
-                .andExpect(jsonPath("$.components.schemas.CreatePostRequestVo.properties.categoryUuid").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.paths['/api/posts'].get.parameters[?(@.name == 'categoryUuid')]").isNotEmpty())
+                .andExpect(jsonPath("$.components.schemas.CreatePostRequestVo.properties.categoryUuid.format").value("uuid"))
                 .andExpect(jsonPath("$.components.schemas.PostDetailResponseVo.properties.postUuid").exists())
                 .andExpect(jsonPath("$.paths['/api/posts'].post.responses['201']").exists())
                 .andExpect(jsonPath("$.paths['/api/posts/{postUuid}'].delete.responses['204']").exists());
@@ -390,7 +390,7 @@ class PostMySqlIntegrationTest {
     @Test
     void readsAndEditsExistingPost() throws Exception {
         String postUuid = UUID.randomUUID().toString();
-        entityManager.persist(new PostEntity(postUuid, boardUuid, AUTHOR_UUID,
+        entityManager.persist(new PostEntity(postUuid, boardUuid, null, AUTHOR_UUID,
                 title, "기존 본문", LocalDateTime.of(2025, 1, 1, 12, 0)));
         entityManager.flush();
         entityManager.clear();
@@ -398,7 +398,7 @@ class PostMySqlIntegrationTest {
         mockMvc.perform(get("/api/posts/{postUuid}", postUuid))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content").value("기존 본문"))
-                .andExpect(jsonPath("$.data.category").doesNotHaveJsonPath());
+                .andExpect(jsonPath("$.data.category").value(org.hamcrest.Matchers.nullValue()));
         edit(postUuid, AUTHOR_UUID, Map.of("content", "수정한 본문"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content").value("수정한 본문"));

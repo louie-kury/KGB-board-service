@@ -2,6 +2,8 @@ package com.louiekury.board.post.adapter.out.mysql;
 
 import com.louiekury.board.board.adapter.out.mysql.entity.BoardEntity;
 import com.louiekury.board.board.adapter.out.mysql.repository.BoardRepository;
+import com.louiekury.board.category.adapter.out.mysql.entity.CategoryEntity;
+import com.louiekury.board.category.adapter.out.mysql.repository.CategoryRepository;
 import com.louiekury.board.post.adapter.out.mysql.entity.PostEntity;
 import com.louiekury.board.post.adapter.out.mysql.mapper.PostEntityMapper;
 import com.louiekury.board.post.adapter.out.mysql.repository.PostReadRepository;
@@ -29,13 +31,16 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
     private final PostEntityMapper postEntityMapper;
     private final PostReadRepository postReadRepository;
     private final BoardRepository boardRepository;
+    private final CategoryRepository categoryRepository;
 
     public PostRepositoryAdapter(PostRepository postRepository, PostEntityMapper postEntityMapper,
-                                 PostReadRepository postReadRepository, BoardRepository boardRepository) {
+                                 PostReadRepository postReadRepository, BoardRepository boardRepository,
+                                 CategoryRepository categoryRepository) {
         this.postRepository = postRepository;
         this.postEntityMapper = postEntityMapper;
         this.postReadRepository = postReadRepository;
         this.boardRepository = boardRepository;
+        this.categoryRepository = categoryRepository;
     }
 
     @Override
@@ -43,7 +48,13 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
     public PostResponseDto save(PostDomain postDomain) {
         BoardEntity boardEntity = boardRepository.findForPostCreation(postDomain.getBoardUuid())
                 .orElseThrow(PostTargetNotFoundException::new);
-        PostEntity postEntity = postEntityMapper.toPost(postDomain, boardEntity.getUuid());
+        String categoryUuid = postDomain.getCategoryUuid();
+        if (categoryUuid != null) {
+            categoryUuid = categoryRepository.findForPostCreation(categoryUuid)
+                    .map(CategoryEntity::getUuid)
+                    .orElseThrow(() -> new PostTargetNotFoundException("카테고리를 찾을 수 없습니다."));
+        }
+        PostEntity postEntity = postEntityMapper.toPost(postDomain, boardEntity.getUuid(), categoryUuid);
         postRepository.saveAndFlush(postEntity);
         return findPost(postEntity.getUuid(), postDomain.getAuthorUuid());
     }
@@ -71,16 +82,20 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
     @Transactional(readOnly = true)
     public Page<PostResponseDto> findPosts(GetPostsRequestDto getPostsRequestDto, Pageable pageable) {
         String boardUuid = getPostsRequestDto.getBoardUuid();
+        String categoryUuid = getPostsRequestDto.getCategoryUuid();
         if (!boardRepository.existsByUuid(boardUuid)) {
             throw new PostTargetNotFoundException();
         }
+        if (categoryUuid != null && !categoryRepository.existsByUuid(categoryUuid)) {
+            throw new PostTargetNotFoundException("카테고리를 찾을 수 없습니다.");
+        }
         String authorUuid = getPostsRequestDto.getAuthorUuid();
         String keyword = getPostsRequestDto.getKeyword();
-        long totalElements = postReadRepository.countPosts(boardUuid, authorUuid, keyword);
+        long totalElements = postReadRepository.countPosts(boardUuid, categoryUuid, authorUuid, keyword);
         if (pageable.getOffset() >= totalElements) {
             return new PageImpl<>(List.of(), pageable, totalElements);
         }
-        List<PostView> postViewList = postReadRepository.findPosts(boardUuid, authorUuid, keyword,
+        List<PostView> postViewList = postReadRepository.findPosts(boardUuid, categoryUuid, authorUuid, keyword,
                 getPostsRequestDto.getAccountUuid(), pageable);
         return new PageImpl<>(postViewList.stream().map(PostView::toResponseDto).toList(), pageable, totalElements);
     }

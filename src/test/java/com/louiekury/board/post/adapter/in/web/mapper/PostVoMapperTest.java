@@ -27,7 +27,7 @@ class PostVoMapperTest {
         JsonNode jsonNode = JsonMapper.builder().build().valueToTree(postPageResponseEntity);
 
         assertThat(jsonNode.at("/data/content").isArray()).isTrue();
-        assertThat(jsonNode.at("/data/content/0/category").isMissingNode()).isTrue();
+        assertThat(jsonNode.at("/data/content/0/category").isNull()).isTrue();
         assertThat(jsonNode.at("/data/content/0/author/memberUuid").asString()).isEqualTo(authorUuid);
         assertThat(jsonNode.at("/data/postSummaryResponseVoList").isMissingNode()).isTrue();
         assertThat(jsonNode.at("/data/content/0/authorResponseVo").isMissingNode()).isTrue();

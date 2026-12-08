@@ -8,6 +8,7 @@ import lombok.Getter;
 public class GetPostsRequestDto {
 
     private final String boardUuid;
+    private final String categoryUuid;
     private final String authorUuid;
     private final String keyword;
     private final String accountUuid;
