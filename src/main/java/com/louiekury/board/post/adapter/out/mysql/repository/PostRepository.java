@@ -12,6 +12,9 @@ import org.springframework.data.repository.query.Param;
 public interface PostRepository extends JpaRepository<PostEntity, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<PostEntity> findByUuidAndDeletedAtIsNull(String postUuid);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<PostEntity> findByUuidAndAuthorUuidAndDeletedAtIsNull(String postUuid, String authorUuid);
 
     @Modifying

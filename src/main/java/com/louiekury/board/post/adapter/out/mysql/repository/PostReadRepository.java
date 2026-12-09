@@ -30,7 +30,7 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
              left join CategoryEntity c on c.uuid = p.categoryUuid
              left join MemberNicknameEntity n on n.memberUuid = p.authorUuid
             """;
-    String PUBLIC_POST = "p.deletedAt is null and p.hiddenAt is null";
+    String PUBLIC_POST = "p.deletedAt is null";
     String BOARD_FILTER = " where " + PUBLIC_POST + """
              and p.boardUuid = :boardUuid
              and (:categoryUuid is null or p.categoryUuid = :categoryUuid)

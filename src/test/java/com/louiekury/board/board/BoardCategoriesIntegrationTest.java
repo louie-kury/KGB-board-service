@@ -13,6 +13,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -28,12 +29,42 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BoardCategoriesIntegrationTest {
 
     private static final String PATH = "/api/boards/{boardUuid}/categories";
+    private static final String ACCOUNT_HEADER = "X-Account-Id";
+    private static final String ACCOUNT_UUID = "a1000000-0000-4000-8000-000000000001";
 
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private EntityManager entityManager;
+
+    @Test
+    void anonymousRequestsCanListBoardsButCannotReadEitherCategoryList() throws Exception {
+        String boardUuid = createBoard("public-board");
+        mockMvc.perform(get("/api/boards"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].boardUuid").value(hasItem(boardUuid)));
+        mockMvc.perform(get(PATH, boardUuid)).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/categories")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void authenticatedMemberCanSearchCategoryList() throws Exception {
+        String categoryUuid = UUID.randomUUID().toString();
+        entityManager.persist(new CategoryEntity(categoryUuid, "일상"));
+        mockMvc.perform(get("/api/categories").param("q", "일상").header(ACCOUNT_HEADER, ACCOUNT_UUID))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].categoryUuid").value(categoryUuid));
+    }
+
+    @Test
+    void rejectsInvalidAccountHeadersForCategoryReads() throws Exception {
+        String boardUuid = createBoard("account-header");
+        mockMvc.perform(get(PATH, boardUuid).header(ACCOUNT_HEADER, "invalid"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/categories").header(ACCOUNT_HEADER, ACCOUNT_UUID, ACCOUNT_UUID))
+                .andExpect(status().isUnauthorized());
+    }
 
     @Test
     void listsAllCommonCategoriesForEachBoardBeforeAnyPostExists() throws Exception {
@@ -50,7 +81,7 @@ class BoardCategoriesIntegrationTest {
         }
         entityManager.flush();
         for (String boardUuid : List.of(firstBoardUuid, secondBoardUuid)) {
-            mockMvc.perform(get(PATH, boardUuid))
+            mockMvc.perform(get(PATH, boardUuid).header(ACCOUNT_HEADER, ACCOUNT_UUID))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data[*].categoryUuid").value(categoryUuidList))
                     .andExpect(jsonPath("$.data[*].name").value(nameList));
@@ -59,7 +90,7 @@ class BoardCategoriesIntegrationTest {
 
     @Test
     void returnsEmptyArrayWhenNoCategoriesExist() throws Exception {
-        mockMvc.perform(get(PATH, createBoard("empty")))
+        mockMvc.perform(get(PATH, createBoard("empty")).header(ACCOUNT_HEADER, ACCOUNT_UUID))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isArray())
                 .andExpect(jsonPath("$.data").isEmpty());
@@ -68,14 +99,15 @@ class BoardCategoriesIntegrationTest {
     @Test
     void returnsNotFoundForUnknownBoardEvenWhenCategoriesExist() throws Exception {
         entityManager.persist(new CategoryEntity(UUID.randomUUID().toString(), "available"));
-        mockMvc.perform(get(PATH, UUID.randomUUID()))
+        mockMvc.perform(get(PATH, UUID.randomUUID()).header(ACCOUNT_HEADER, ACCOUNT_UUID))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
     }
 
     @Test
     void rejectsMalformedBoardUuid() throws Exception {
-        mockMvc.perform(get(PATH, "invalid-uuid")).andExpect(status().isBadRequest());
+        mockMvc.perform(get(PATH, "invalid-uuid").header(ACCOUNT_HEADER, ACCOUNT_UUID))
+                .andExpect(status().isBadRequest());
     }
 
     private String createBoard(String name) {

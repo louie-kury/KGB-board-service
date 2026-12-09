@@ -13,6 +13,7 @@ import com.louiekury.board.category.application.port.in.command.UpdateCategoryUs
 import com.louiekury.board.category.application.port.in.query.GetCategoriesUseCase;
 import com.louiekury.board.common.UuidFormat;
 import com.louiekury.board.common.response.BaseResponseEntity;
+import com.louiekury.board.common.web.GatewayAccountHeader;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -29,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.WebRequest;
 
 @Tag(name = "카테고리")
 @RestController
@@ -51,10 +53,11 @@ public class CategoryController {
         this.categoryVoMapper = categoryVoMapper;
     }
 
-    @Operation(summary = "카테고리 목록 조회", description = "이름 오름차순으로 20개씩 조회합니다. q를 입력하면 이름에 검색어가 포함된 카테고리를 반환합니다.")
+    @Operation(summary = "카테고리 목록 조회", description = "로그인한 회원이 이름 오름차순으로 20개씩 조회합니다. q를 입력하면 이름에 검색어가 포함된 카테고리를 반환합니다.")
     @GetMapping
     public BaseResponseEntity<CategoryPageResponseVo> getCategories(
-            @Valid @ParameterObject @ModelAttribute GetCategoriesRequestVo getCategoriesRequestVo) {
+            WebRequest webRequest, @Valid @ParameterObject @ModelAttribute GetCategoriesRequestVo getCategoriesRequestVo) {
+        GatewayAccountHeader.require(webRequest);
         return BaseResponseEntity.ok(categoryVoMapper.toCategoryPageResponseVo(
                 getCategoriesUseCase.getCategories(categoryVoMapper.toGetCategoriesRequestDto(getCategoriesRequestVo))));
     }
@@ -80,7 +83,8 @@ public class CategoryController {
                 "카테고리 이름을 수정했습니다.");
     }
 
-    @Operation(summary = "카테고리 삭제", description = "해당 카테고리를 사용하던 게시글은 카테고리 미지정 상태로 유지됩니다.")
+    @Operation(summary = "카테고리 삭제", description = "해당 카테고리를 사용하던 게시글은 카테고리 미지정 상태로 유지됩니다. \n" +
+            "현재 구조상 카테고리가 특정 게시판에 종속이 되지 않아서 모든 카테고리의 목록을 조회하고 있습니다.")
     @DeleteMapping("/{categoryUuid}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCategory(@PathVariable @Pattern(regexp = UuidFormat.REGEX) String categoryUuid) {

@@ -50,9 +50,6 @@ public class PostEntity {
     @Column(name = "deleted_at", columnDefinition = "DATETIME")
     private LocalDateTime deletedAt;
 
-    @Column(name = "hidden_at", insertable = false, updatable = false)
-    private LocalDateTime hiddenAt;
-
     public PostEntity(String uuid, String boardUuid, String categoryUuid, String authorUuid,
                       String title, String content, LocalDateTime createdAt) {
         this.uuid = uuid;
