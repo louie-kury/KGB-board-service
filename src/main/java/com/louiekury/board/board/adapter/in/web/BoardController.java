@@ -14,6 +14,7 @@ import com.louiekury.board.board.application.port.in.query.GetBoardsUseCase;
 import com.louiekury.board.category.adapter.in.web.mapper.CategoryVoMapper;
 import com.louiekury.board.category.adapter.in.web.vo.GetCategoryResponseVo;
 import com.louiekury.board.common.response.BaseResponseEntity;
+import com.louiekury.board.common.web.GatewayAccountHeader;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.WebRequest;
 
 @Tag(name = "게시판")
 @RestController
@@ -71,11 +73,11 @@ public class BoardController {
      * <p>200 응답의 data 배열에 각 카테고리의 categoryUuid와 name을 담는다.
      * 등록된 카테고리가 없으면 빈 배열을, 게시판이 없으면 404를 반환한다.
      */
-    @SecurityRequirements
-    @Operation(summary = "게시판 카테고리 선택 목록 조회", description = "게시판에서 선택할 수 있는 공통 카테고리를 이름순으로 조회합니다.")
+    @Operation(summary = "게시판 카테고리 선택 목록 조회", description = "로그인한 회원이 게시판에서 선택할 수 있는 공통 카테고리를 이름순으로 조회합니다.")
     @GetMapping("/{boardUuid}/categories")
     public BaseResponseEntity<List<GetCategoryResponseVo>> getBoardCategories(
-            @PathVariable @Pattern(regexp = UuidFormat.REGEX) String boardUuid) {
+            WebRequest webRequest, @PathVariable @Pattern(regexp = UuidFormat.REGEX) String boardUuid) {
+        GatewayAccountHeader.require(webRequest);
         GetBoardCategoriesCommand getBoardCategoriesCommand = boardVoMapper.toGetBoardCategoriesCommand(boardUuid);
         return BaseResponseEntity.ok(getBoardCategoriesUseCase.getBoardCategories(getBoardCategoriesCommand).stream()
                 .map(categoryVoMapper::toGetCategoryResponseVo)

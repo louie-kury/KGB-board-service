@@ -11,4 +11,5 @@ public class PostErrorResponseVo extends BaseResponseEntity<Void> {
         super(status, message, null);
         this.code = code;
     }
+
 }

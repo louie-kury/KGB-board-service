@@ -16,6 +16,7 @@ import com.louiekury.board.post.application.port.out.PostQueryPort;
 import com.louiekury.board.post.application.port.out.PostRepositoryPort;
 import com.louiekury.board.post.domain.exception.PostNotFoundException;
 import com.louiekury.board.post.domain.exception.PostTargetNotFoundException;
+import com.louiekury.board.post.domain.exception.PostUpdateForbiddenException;
 import com.louiekury.board.post.domain.model.PostDomain;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -62,7 +63,11 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
     @Override
     @Transactional
     public PostResponseDto update(String postUuid, String authorUuid, UpdatePostRequestDto updatePostRequestDto) {
-        PostEntity postEntity = findOwnedPost(postUuid, authorUuid);
+        PostEntity postEntity = postRepository.findByUuidAndDeletedAtIsNull(postUuid)
+                .orElseThrow(PostNotFoundException::new);
+        if (!postEntity.getAuthorUuid().equalsIgnoreCase(authorUuid)) {
+            throw new PostUpdateForbiddenException();
+        }
         postEntity.update(updatePostRequestDto.getTitle(), updatePostRequestDto.getContent(), PostDomain.now().toLocalDateTime());
         return findPost(postUuid, authorUuid);
     }

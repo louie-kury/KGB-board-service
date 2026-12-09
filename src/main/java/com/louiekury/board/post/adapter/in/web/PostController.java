@@ -276,10 +276,10 @@ public class PostController {
      *   }
      * }
      * }</pre>
-     * 수정된 글의 전체 상세를 반환한다. 글이 없거나 작성자가 다르면 404다.
+     * 수정된 글의 전체 상세를 반환한다. 다른 회원의 글은 403, 없거나 삭제된 글은 404다.
      */
     @PatchMapping("/{postUuid}")
-    @Operation(summary = "게시글 수정")
+    @Operation(summary = "게시글 수정", description = "작성자만 수정할 수 있습니다. 다른 회원의 글은 403, 없거나 삭제된 글은 404를 반환합니다.")
     public BaseResponseEntity<PostDetailResponseVo> updatePost(
             @PathVariable @Pattern(regexp = UuidFormat.REGEX) String postUuid,
             @Valid @RequestBody UpdatePostRequestVo updatePostRequestVo,

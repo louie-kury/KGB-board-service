@@ -5,6 +5,7 @@ import com.louiekury.board.post.domain.exception.InvalidPostFilterException;
 import com.louiekury.board.post.adapter.in.web.PostController;
 import com.louiekury.board.post.domain.exception.PostNotFoundException;
 import com.louiekury.board.post.domain.exception.PostTargetNotFoundException;
+import com.louiekury.board.post.domain.exception.PostUpdateForbiddenException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -21,6 +22,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice(assignableTypes = PostController.class)
 public class PostExceptionHandler {
+
+    @ExceptionHandler(PostUpdateForbiddenException.class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public PostErrorResponseVo updateForbidden(PostUpdateForbiddenException postUpdateForbiddenException) {
+        return new PostErrorResponseVo(403, "FORBIDDEN", postUpdateForbiddenException.getMessage());
+    }
 
     @ExceptionHandler({PostNotFoundException.class, PostTargetNotFoundException.class})
     @ResponseStatus(HttpStatus.NOT_FOUND)
