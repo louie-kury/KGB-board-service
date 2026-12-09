@@ -2,6 +2,7 @@ package com.louiekury.board.post.adapter.in.web.exception;
 
 import com.louiekury.board.post.adapter.in.web.vo.PostErrorResponseVo;
 import com.louiekury.board.post.domain.exception.InvalidPostFilterException;
+import com.louiekury.board.post.domain.exception.PostImageLinkException;
 import com.louiekury.board.post.adapter.in.web.PostController;
 import com.louiekury.board.post.domain.exception.PostNotFoundException;
 import com.louiekury.board.post.domain.exception.PostTargetNotFoundException;
@@ -33,6 +34,12 @@ public class PostExceptionHandler {
     @ResponseStatus(HttpStatus.NOT_FOUND)
     public PostErrorResponseVo notFound(RuntimeException runtimeException) {
         return new PostErrorResponseVo(404, "NOT_FOUND", runtimeException.getMessage());
+    }
+
+    @ExceptionHandler(PostImageLinkException.class)
+    @ResponseStatus(HttpStatus.BAD_GATEWAY)
+    public PostErrorResponseVo imageLinkFailed(PostImageLinkException postImageLinkException) {
+        return new PostErrorResponseVo(502, "IMAGE_LINK_FAILED", postImageLinkException.getMessage());
     }
 
     @ExceptionHandler(InvalidPostFilterException.class)

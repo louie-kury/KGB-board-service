@@ -15,6 +15,10 @@ spring:
     username: ${MYSQL_USER:vet_command}
     password: ${MYSQL_PASSWORD}
 
+media:
+  service-url: ${MEDIA_SERVICE_URL:http://media-service:8082}
+  internal-token-secret: ${MEDIA_INTERNAL_TOKEN_SECRET:}
+
 server:
   port: 8080
 
