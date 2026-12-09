@@ -17,7 +17,7 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
             select p.uuid as postUuid, p.boardUuid as boardUuid, c.uuid as categoryUuid, c.name as categoryName,
                    p.authorUuid as authorUuid, coalesce(n.nickname, '알 수 없는 사용자') as nickname,
                    p.title as title, p.createdAt as createdAt, p.updatedAt as updatedAt,
-                   (select count(l) from PostLikeEntity l where l.postUuid = p.uuid) as likeCount,
+                   p.viewCount as viewCount, p.likeCount as likeCount,
                    (select count(cmt) from PostCommentEntity cmt
                     where cmt.postUuid = p.uuid and cmt.deletedAt is null) as commentCount,
                    case when :accountUuid is null then null
@@ -60,6 +60,7 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
         String getNickname();
         String getTitle();
         String getContent();
+        long getViewCount();
         long getLikeCount();
         long getCommentCount();
         Boolean getLikedByMe();
@@ -70,7 +71,8 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
             return PostResponseDto.builder().postUuid(getPostUuid()).boardUuid(getBoardUuid())
                     .categoryUuid(getCategoryUuid()).categoryName(getCategoryName())
                     .authorUuid(getAuthorUuid()).nickname(getNickname()).title(getTitle()).content(getContent())
-                    .likeCount(getLikeCount()).commentCount(getCommentCount()).likedByMe(getLikedByMe())
+                    .viewCount(getViewCount()).likeCount(getLikeCount())
+                    .commentCount(getCommentCount()).likedByMe(getLikedByMe())
                     .createdAt(timestamp(getCreatedAt())).updatedAt(timestamp(getUpdatedAt())).build();
         }
 

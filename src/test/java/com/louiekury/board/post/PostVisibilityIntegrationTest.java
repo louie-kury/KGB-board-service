@@ -40,6 +40,39 @@ class PostVisibilityIntegrationTest {
     private EntityManager entityManager;
 
     @Test
+    void listAndDetailReturnStoredViewAndLikeCounts() throws Exception {
+        String boardUuid = UUID.randomUUID().toString();
+        String authorUuid = UUID.randomUUID().toString();
+        String popularPostUuid = UUID.randomUUID().toString();
+        String newerPostUuid = UUID.randomUUID().toString();
+        LocalDateTime createdAt = LocalDateTime.now();
+        entityManager.persist(new BoardEntity(boardUuid, "counts-" + boardUuid));
+        entityManager.persist(new PostEntity(popularPostUuid, boardUuid, null, authorUuid,
+                "인기 글", "본문", createdAt));
+        entityManager.persist(new PostEntity(newerPostUuid, boardUuid, null, authorUuid,
+                "최신 글", "본문", createdAt.plusMinutes(1)));
+        entityManager.createQuery("""
+                        update PostEntity postEntity set postEntity.viewCount = 23, postEntity.likeCount = 4
+                        where postEntity.uuid = :postUuid
+                        """)
+                .setParameter("postUuid", popularPostUuid)
+                .executeUpdate();
+
+        mockMvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("sort", "popular"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].postUuid").value(popularPostUuid))
+                .andExpect(jsonPath("$.data.content[0].viewCount").value(23))
+                .andExpect(jsonPath("$.data.content[0].likeCount").value(4))
+                .andExpect(jsonPath("$.data.content[1].postUuid").value(newerPostUuid))
+                .andExpect(jsonPath("$.data.content[1].viewCount").value(0))
+                .andExpect(jsonPath("$.data.content[1].likeCount").value(0));
+        mockMvc.perform(get("/api/posts/{postUuid}", popularPostUuid))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.viewCount").value(23))
+                .andExpect(jsonPath("$.data.likeCount").value(4));
+    }
+
+    @Test
     void onlyTheAuthorCanUpdateAnExistingPost() throws Exception {
         String boardUuid = UUID.randomUUID().toString();
         String postUuid = UUID.randomUUID().toString();

@@ -105,6 +105,7 @@ public class PostController {
      *           "memberUuid": "UUID",
      *           "nickname": "String"
      *         },
+     *         "viewCount": Long,
      *         "likeCount": Long,
      *         "commentCount": Long,
      *         "likedByMe": Boolean | null,
@@ -160,6 +161,7 @@ public class PostController {
      *       "memberUuid": "UUID",
      *       "nickname": "String"
      *     },
+     *     "viewCount": Long,
      *     "likeCount": Long,
      *     "commentCount": Long,
      *     "likedByMe": Boolean | null,

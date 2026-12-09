@@ -11,6 +11,7 @@ public class GetPostSummaryResponseVo {
 
     @JsonUnwrapped
     private final PostSummaryResponseVo postSummaryResponseVo;
+    private final long viewCount;
     private final long likeCount;
     private final long commentCount;
     @Schema(types = {"boolean", "null"}, description = "비회원은 null, 회원은 본인의 좋아요 여부")
