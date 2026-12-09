@@ -20,7 +20,7 @@
 
 `deploy/service.yml` 에 컨테이너로 넣을 키를 적습니다. 값 자리는 `${변수이름}` 입니다. 배포할 때 GitHub Actions Environment `dev` 또는 `prod` 의 같은 이름 변수나 secret 이 그 자리에 들어갑니다. 비밀번호는 secret 으로 둡니다.
 
-로컬 테스트는 저장소 루트의 `.env` 를 사용합니다. `.env.example` 을 `.env` 로 복사한 뒤 값을 채우고, 저장소 루트에서 다음을 실행합니다.
+로컬에서 Compose로 실행할 때는 저장소 루트에 `.env`를 만들고 `DEPLOY_IMAGE`, `DATA_SERVER_HOST`, `REMOTE_DB_USER`, `REMOTE_DB_PASSWORD`를 설정합니다.
 
 ```bash
 docker compose --env-file .env -f deploy/service.yml up
@@ -28,7 +28,7 @@ docker compose --env-file .env -f deploy/service.yml up
 
 `.env` 는 커밋하지 않습니다. yml 에 `:-기본값` 이 있는 키는 `.env` 와 Actions 변수가 모두 없으면 그 기본값을 씁니다. `:?` 인 키는 값이 없으면 배포가 멈춥니다.
 
-이 서비스의 변수는 `SPRING_PROFILES_ACTIVE` 입니다. 비밀값으로 채우는 이름은 `DATA_SERVER_HOST`, `MYSQL_PORT`, `REMOTE_DB_USER`, `REMOTE_DB_PASSWORD` 입니다. 비어 있어도 되는 값은 없음 입니다.
+Board 컨테이너는 `deploy/service.yml`에 지정된 `docker` Spring 프로필로 실행합니다. DB 접속에는 GitHub Environment의 `DATA_SERVER_HOST`, `MYSQL_PORT`, `REMOTE_DB_USER`, `REMOTE_DB_PASSWORD`를 사용합니다.
 
 배포는 이 저장소의 `deploy/service.yml` 만 사용하고, 네트워크 `louiekury-network` 에 붙습니다. 프로젝트 이름은 `deploy-service` 입니다. 바꾸려면 변수 `COMPOSE_PROJECT_NAME`, `DOCKER_NETWORK` 를 둡니다.
 

@@ -26,7 +26,6 @@ jobs:
           DOCKER_NETWORK: ${{ vars.DOCKER_NETWORK || 'louiekury-network' }}
           AUTH_KEYS_DIR: ${{ vars.AUTH_KEYS_DIR }}
           SPRING_APPLICATION_NAME: ${{ vars.SPRING_APPLICATION_NAME || secrets.SPRING_APPLICATION_NAME }}
-          SPRING_PROFILES_ACTIVE: ${{ vars.SPRING_PROFILES_ACTIVE || secrets.SPRING_PROFILES_ACTIVE }}
           MYSQL_PORT: ${{ vars.MYSQL_PORT || secrets.MYSQL_PORT }}
           DATA_SERVER_HOST: ${{ vars.DATA_SERVER_HOST || secrets.DATA_SERVER_HOST }}
           REMOTE_DB_USER: ${{ vars.REMOTE_DB_USER || secrets.REMOTE_DB_USER }}
