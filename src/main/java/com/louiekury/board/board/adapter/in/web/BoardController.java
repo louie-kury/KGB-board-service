@@ -8,7 +8,11 @@ import com.louiekury.board.board.application.port.in.command.CreateBoardUseCase;
 import com.louiekury.board.board.application.port.in.command.DeleteBoardUseCase;
 import com.louiekury.board.board.application.port.in.command.UpdateBoardUseCase;
 import com.louiekury.board.board.application.port.in.dto.BoardResultDto;
+import com.louiekury.board.board.application.port.in.dto.GetBoardCategoriesCommand;
+import com.louiekury.board.board.application.port.in.query.GetBoardCategoriesUseCase;
 import com.louiekury.board.board.application.port.in.query.GetBoardsUseCase;
+import com.louiekury.board.category.adapter.in.web.mapper.CategoryVoMapper;
+import com.louiekury.board.category.adapter.in.web.vo.GetCategoryResponseVo;
 import com.louiekury.board.common.response.BaseResponseEntity;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -38,15 +42,20 @@ public class BoardController {
     private final UpdateBoardUseCase updateBoardUseCase;
     private final BoardVoMapper boardVoMapper;
     private final GetBoardsUseCase getBoardsUseCase;
+    private final GetBoardCategoriesUseCase getBoardCategoriesUseCase;
+    private final CategoryVoMapper categoryVoMapper;
 
     public BoardController(CreateBoardUseCase createBoardUseCase, DeleteBoardUseCase deleteBoardUseCase,
                            UpdateBoardUseCase updateBoardUseCase, BoardVoMapper boardVoMapper,
-                           GetBoardsUseCase getBoardsUseCase) {
+                           GetBoardsUseCase getBoardsUseCase, GetBoardCategoriesUseCase getBoardCategoriesUseCase,
+                           CategoryVoMapper categoryVoMapper) {
         this.createBoardUseCase = createBoardUseCase;
         this.deleteBoardUseCase = deleteBoardUseCase;
         this.updateBoardUseCase = updateBoardUseCase;
         this.boardVoMapper = boardVoMapper;
         this.getBoardsUseCase = getBoardsUseCase;
+        this.getBoardCategoriesUseCase = getBoardCategoriesUseCase;
+        this.categoryVoMapper = categoryVoMapper;
     }
 
     @SecurityRequirements
@@ -54,6 +63,23 @@ public class BoardController {
     @GetMapping
     public BaseResponseEntity<List<BoardResponseVo>> getBoards() {
         return BaseResponseEntity.ok(getBoardsUseCase.getBoards().stream().map(boardVoMapper::toResponseVo).toList());
+    }
+
+    /**
+     * 글쓰기 화면에서 선택할 수 있는 공통 카테고리를 조회한다.
+     * 요청 예시: {@code GET /board-service/api/boards/bd000000-0000-4000-8000-000000000001/categories}
+     * <p>200 응답의 data 배열에 각 카테고리의 categoryUuid와 name을 담는다.
+     * 등록된 카테고리가 없으면 빈 배열을, 게시판이 없으면 404를 반환한다.
+     */
+    @SecurityRequirements
+    @Operation(summary = "게시판 카테고리 선택 목록 조회", description = "게시판에서 선택할 수 있는 공통 카테고리를 이름순으로 조회합니다.")
+    @GetMapping("/{boardUuid}/categories")
+    public BaseResponseEntity<List<GetCategoryResponseVo>> getBoardCategories(
+            @PathVariable @Pattern(regexp = UuidFormat.REGEX) String boardUuid) {
+        GetBoardCategoriesCommand getBoardCategoriesCommand = boardVoMapper.toGetBoardCategoriesCommand(boardUuid);
+        return BaseResponseEntity.ok(getBoardCategoriesUseCase.getBoardCategories(getBoardCategoriesCommand).stream()
+                .map(categoryVoMapper::toGetCategoryResponseVo)
+                .toList());
     }
 
     @Operation(summary = "게시판 생성")

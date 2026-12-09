@@ -18,6 +18,8 @@ public interface CategoryRepository extends JpaRepository<CategoryEntity, Long> 
 
     List<CategoryEntity> findByNameContainingOrderByNameAsc(String keyword, Pageable pageable);
 
+    List<CategoryEntity> findAllByOrderByNameAsc();
+
     Optional<CategoryEntity> findByUuid(String categoryUuid);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

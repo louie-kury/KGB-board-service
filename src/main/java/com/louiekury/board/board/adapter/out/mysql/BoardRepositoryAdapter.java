@@ -34,6 +34,11 @@ public class BoardRepositoryAdapter implements BoardRepositoryPort, BoardQueryPo
     }
 
     @Override
+    public boolean existsByUuid(String boardUuid) {
+        return boardRepository.existsByUuid(boardUuid);
+    }
+
+    @Override
     public void save(BoardDomain boardDomain) {
         try {
             boardRepository.saveAndFlush(boardEntityMapper.toBoard(boardDomain));

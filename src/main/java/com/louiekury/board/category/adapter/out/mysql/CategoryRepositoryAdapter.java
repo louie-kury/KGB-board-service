@@ -36,9 +36,20 @@ public class CategoryRepositoryAdapter implements CategoryRepositoryPort, Catego
         }
         List<GetCategoryResponseDto> getCategoryResponseDtoList = categoryRepository
                 .findByNameContainingOrderByNameAsc(keyword, pageable).stream()
-                .map((CategoryEntity categoryEntity) -> new GetCategoryResponseDto(categoryEntity.getUuid(), categoryEntity.getName()))
+                .map(this::toGetCategoryResponseDto)
                 .toList();
         return new PageImpl<>(getCategoryResponseDtoList, pageable, totalElements);
+    }
+
+    @Override
+    public List<GetCategoryResponseDto> findAllByOrderByNameAsc() {
+        return categoryRepository.findAllByOrderByNameAsc().stream()
+                .map(this::toGetCategoryResponseDto)
+                .toList();
+    }
+
+    private GetCategoryResponseDto toGetCategoryResponseDto(CategoryEntity categoryEntity) {
+        return new GetCategoryResponseDto(categoryEntity.getUuid(), categoryEntity.getName());
     }
 
     @Override

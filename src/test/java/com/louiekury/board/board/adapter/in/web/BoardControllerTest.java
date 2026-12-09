@@ -5,7 +5,9 @@ import com.louiekury.board.board.application.port.in.command.CreateBoardUseCase;
 import com.louiekury.board.board.application.port.in.command.DeleteBoardUseCase;
 import com.louiekury.board.board.application.port.in.command.UpdateBoardUseCase;
 import com.louiekury.board.board.application.port.in.dto.BoardResultDto;
+import com.louiekury.board.board.application.port.in.query.GetBoardCategoriesUseCase;
 import com.louiekury.board.board.application.port.in.query.GetBoardsUseCase;
+import com.louiekury.board.category.adapter.in.web.mapper.CategoryVoMapper;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,7 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(BoardController.class)
-@Import(BoardVoMapper.class)
+@Import({BoardVoMapper.class, CategoryVoMapper.class})
 class BoardControllerTest {
 
     @Autowired
@@ -46,6 +48,9 @@ class BoardControllerTest {
 
     @MockitoBean
     private GetBoardsUseCase getBoardsUseCase;
+
+    @MockitoBean
+    private GetBoardCategoriesUseCase getBoardCategoriesUseCase;
 
     @ParameterizedTest
     @ValueSource(strings = {"1", "1-1-1-1-1"})

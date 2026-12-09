@@ -6,4 +6,6 @@ import java.util.List;
 public interface BoardQueryPort {
 
     List<BoardDomain> getBoards();
+
+    boolean existsByUuid(String boardUuid);
 }
