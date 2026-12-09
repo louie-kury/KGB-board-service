@@ -1,0 +1,93 @@
+package com.louiekury.board.post.adapter.out.media;
+
+import com.louiekury.board.post.application.port.out.PostImageLinkPort;
+import com.louiekury.board.post.domain.exception.PostImageLinkException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.UUID;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+@Component
+public class MediaPostImageLinkAdapter implements PostImageLinkPort {
+    private static final Duration TOKEN_LIFETIME = Duration.ofSeconds(30);
+    private static final Base64.Encoder URL = Base64.getUrlEncoder().withoutPadding();
+
+    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build();
+    private final String serviceUrl;
+    private final byte[] secret;
+
+    public MediaPostImageLinkAdapter(
+            @Value("${media.service-url:http://media-service:8082}") String serviceUrl,
+            @Value("${media.internal-token-secret:}") String secret) {
+        this.serviceUrl = serviceUrl == null ? "" : serviceUrl.replaceAll("/+$", "");
+        this.secret = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public void link(UUID postId, UUID mediaId, UUID uploaderId) {
+        if (serviceUrl.isBlank() || secret.length < 32) {
+            throw new PostImageLinkException();
+        }
+        HttpRequest request = HttpRequest.newBuilder(URI.create(serviceUrl + "/api/internal/posts/" + postId + "/attachments"))
+                .timeout(Duration.ofSeconds(3))
+                .header("Content-Type", "application/json")
+                .header("X-Internal-Token", token())
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        "{\"mediaId\":\"" + mediaId + "\",\"uploaderId\":\"" + uploaderId + "\"}"))
+                .build();
+        try {
+            HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());
+            if (response.statusCode() / 100 != 2) {
+                throw new PostImageLinkException();
+            }
+        } catch (PostImageLinkException failed) {
+            throw failed;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new PostImageLinkException();
+        } catch (Exception failed) {
+            throw new PostImageLinkException();
+        }
+    }
+
+    private String token() {
+        Instant issuedAt = Instant.now();
+        String header = URL.encodeToString(("{\"alg\":\"" + algorithm() + "\"}").getBytes(StandardCharsets.UTF_8));
+        String payload = URL.encodeToString(("{\"iss\":\"gateway\",\"aud\":[\"media-service\"],\"sub\":\"board-service\","
+                + "\"scope\":\"post-attachments:link\",\"jti\":\"" + UUID.randomUUID() + "\",\"iat\":"
+                + issuedAt.getEpochSecond() + ",\"exp\":" + issuedAt.plus(TOKEN_LIFETIME).getEpochSecond() + "}")
+                .getBytes(StandardCharsets.UTF_8));
+        String signingInput = header + "." + payload;
+        try {
+            Mac mac = Mac.getInstance(macAlgorithm());
+            mac.init(new SecretKeySpec(secret, macAlgorithm()));
+            return signingInput + "." + URL.encodeToString(mac.doFinal(signingInput.getBytes(StandardCharsets.UTF_8)));
+        } catch (Exception failed) {
+            throw new PostImageLinkException();
+        }
+    }
+
+    private String algorithm() {
+        if (secret.length >= 64) {
+            return "HS512";
+        }
+        return secret.length >= 48 ? "HS384" : "HS256";
+    }
+
+    private String macAlgorithm() {
+        return switch (algorithm()) {
+            case "HS512" -> "HmacSHA512";
+            case "HS384" -> "HmacSHA384";
+            default -> "HmacSHA256";
+        };
+    }
+}

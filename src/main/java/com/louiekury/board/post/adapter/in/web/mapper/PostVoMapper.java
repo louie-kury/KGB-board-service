@@ -16,6 +16,7 @@ import com.louiekury.board.post.application.port.in.dto.CreatePostResponseDto;
 import com.louiekury.board.post.application.port.in.dto.GetPostsRequestDto;
 import com.louiekury.board.post.application.port.in.dto.PostResponseDto;
 import com.louiekury.board.post.application.port.in.dto.UpdatePostRequestDto;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
@@ -31,7 +32,15 @@ public class PostVoMapper {
                 .content(createPostRequestVo.getContent())
                 .title(createPostRequestVo.getTitle())
                 .accountUuid(accountUuid)
+                .mediaIds(mediaIds(createPostRequestVo.getMediaIds()))
                 .build();
+    }
+
+    private static List<UUID> mediaIds(List<String> mediaIds) {
+        if (mediaIds == null || mediaIds.isEmpty()) {
+            return List.of();
+        }
+        return mediaIds.stream().map(UUID::fromString).toList();
     }
 
     public UpdatePostRequestDto toUpdatePostDto(UpdatePostRequestVo updatePostRequestVo) {

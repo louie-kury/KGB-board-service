@@ -31,6 +31,8 @@ jobs:
           REMOTE_DB_USER: ${{ vars.REMOTE_DB_USER || secrets.REMOTE_DB_USER }}
           REMOTE_DB_PASSWORD: ${{ vars.REMOTE_DB_PASSWORD || secrets.REMOTE_DB_PASSWORD }}
           EUREKA_SERVER_URL: ${{ vars.EUREKA_SERVER_URL || secrets.EUREKA_SERVER_URL }}
+          MEDIA_SERVICE_URL: ${{ vars.MEDIA_SERVICE_URL || 'http://media-service:8082' }}
+          MEDIA_INTERNAL_TOKEN_SECRET: ${{ vars.MEDIA_INTERNAL_TOKEN_SECRET || secrets.MEDIA_INTERNAL_TOKEN_SECRET }}
         run: |
           $ErrorActionPreference = 'Stop'
           docker compose -f deploy/service.yml up -d --no-deps --pull always --wait board-service
