@@ -86,4 +86,5 @@ public class CategoryController {
     public void deleteCategory(@PathVariable @Pattern(regexp = UuidFormat.REGEX) String categoryUuid) {
         deleteCategoryUseCase.deleteCategory(categoryUuid);
     }
+
 }

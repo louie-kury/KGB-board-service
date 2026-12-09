@@ -4,7 +4,7 @@ services:
     container_name: board-service
     environment:
       SPRING_APPLICATION_NAME: "${SPRING_APPLICATION_NAME:-board-service}"
-      SPRING_PROFILES_ACTIVE: "${SPRING_PROFILES_ACTIVE:?}"
+      SPRING_PROFILES_ACTIVE: docker
       MYSQL_PORT: "${MYSQL_PORT:-3306}"
       DB_HOST: "${DATA_SERVER_HOST:?}"
       MYSQL_USER: "${REMOTE_DB_USER:?}"

@@ -30,7 +30,7 @@ public class CategoryVoMapper {
                 getCategoryResponseDtoPage.getNumber() < getCategoryResponseDtoPage.getTotalPages() - 1);
     }
 
-    private GetCategoryResponseVo toGetCategoryResponseVo(GetCategoryResponseDto getCategoryResponseDto) {
+    public GetCategoryResponseVo toGetCategoryResponseVo(GetCategoryResponseDto getCategoryResponseDto) {
         return new GetCategoryResponseVo(getCategoryResponseDto.getCategoryUuid(), getCategoryResponseDto.getName());
     }
 
