@@ -11,9 +11,11 @@ import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.DynamicUpdate;
 
 @Getter
 @Entity
+@DynamicUpdate
 @Table(name = "post", uniqueConstraints = @UniqueConstraint(name = "uk_post_uuid", columnNames = "uuid"))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PostEntity {
@@ -40,6 +42,12 @@ public class PostEntity {
 
     @Column(nullable = false, columnDefinition = "TEXT")
     private String content;
+
+    @Column(name = "view_count", nullable = false, columnDefinition = "BIGINT UNSIGNED DEFAULT 0")
+    private long viewCount;
+
+    @Column(name = "like_count", nullable = false, columnDefinition = "BIGINT UNSIGNED DEFAULT 0")
+    private long likeCount;
 
     @Column(name = "created_at", nullable = false, updatable = false, columnDefinition = "DATETIME")
     private LocalDateTime createdAt;

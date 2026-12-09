@@ -16,6 +16,7 @@ public class PostResponseDto {
     private final String nickname;
     private final String title;
     private final String content;
+    private final long viewCount;
     private final long likeCount;
     private final long commentCount;
     private final Boolean likedByMe;

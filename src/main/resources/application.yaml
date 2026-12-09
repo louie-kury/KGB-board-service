@@ -2,6 +2,14 @@ spring:
   application:
     name: board-service
 
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:${DB_HOST:localhost}:9092}
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
+
   datasource:
     url: jdbc:mysql://${DB_HOST:${MYSQL_HOST}}:${MYSQL_PORT:3306}/svc_community
     username: ${MYSQL_USER:vet_command}

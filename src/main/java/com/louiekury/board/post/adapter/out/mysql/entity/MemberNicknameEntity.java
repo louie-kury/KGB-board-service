@@ -25,4 +25,8 @@ public class MemberNicknameEntity {
         this.memberUuid = memberUuid;
         this.nickname = nickname;
     }
+
+    public void updateNickname(String nickname) {
+        this.nickname = nickname;
+    }
 }

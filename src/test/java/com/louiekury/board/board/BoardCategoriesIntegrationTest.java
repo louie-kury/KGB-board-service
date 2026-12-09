@@ -39,13 +39,15 @@ class BoardCategoriesIntegrationTest {
     private EntityManager entityManager;
 
     @Test
-    void anonymousRequestsCanListBoardsButCannotReadEitherCategoryList() throws Exception {
+    void anonymousRequestsCanListBoardsAndCategoriesButCannotReadBoardCategoryOptions() throws Exception {
         String boardUuid = createBoard("public-board");
         mockMvc.perform(get("/api/boards"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[*].boardUuid").value(hasItem(boardUuid)));
         mockMvc.perform(get(PATH, boardUuid)).andExpect(status().isUnauthorized());
-        mockMvc.perform(get("/api/categories")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/categories"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isArray());
     }
 
     @Test
@@ -58,12 +60,13 @@ class BoardCategoriesIntegrationTest {
     }
 
     @Test
-    void rejectsInvalidAccountHeadersForCategoryReads() throws Exception {
+    void boardCategoryOptionsValidateAccountHeadersAndPublicListIgnoresThem() throws Exception {
         String boardUuid = createBoard("account-header");
         mockMvc.perform(get(PATH, boardUuid).header(ACCOUNT_HEADER, "invalid"))
                 .andExpect(status().isUnauthorized());
         mockMvc.perform(get("/api/categories").header(ACCOUNT_HEADER, ACCOUNT_UUID, ACCOUNT_UUID))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isArray());
     }
 
     @Test

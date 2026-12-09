@@ -13,8 +13,8 @@ import com.louiekury.board.category.application.port.in.command.UpdateCategoryUs
 import com.louiekury.board.category.application.port.in.query.GetCategoriesUseCase;
 import com.louiekury.board.common.UuidFormat;
 import com.louiekury.board.common.response.BaseResponseEntity;
-import com.louiekury.board.common.web.GatewayAccountHeader;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Pattern;
@@ -30,7 +30,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.context.request.WebRequest;
 
 @Tag(name = "카테고리")
 @RestController
@@ -53,11 +52,11 @@ public class CategoryController {
         this.categoryVoMapper = categoryVoMapper;
     }
 
-    @Operation(summary = "카테고리 목록 조회", description = "로그인한 회원이 이름 오름차순으로 20개씩 조회합니다. q를 입력하면 이름에 검색어가 포함된 카테고리를 반환합니다.")
+    @SecurityRequirements
+    @Operation(summary = "카테고리 목록 조회", description = "로그인 없이 이름 오름차순으로 20개씩 조회합니다. q를 입력하면 이름에 검색어가 포함된 카테고리를 반환합니다.")
     @GetMapping
     public BaseResponseEntity<CategoryPageResponseVo> getCategories(
-            WebRequest webRequest, @Valid @ParameterObject @ModelAttribute GetCategoriesRequestVo getCategoriesRequestVo) {
-        GatewayAccountHeader.require(webRequest);
+            @Valid @ParameterObject @ModelAttribute GetCategoriesRequestVo getCategoriesRequestVo) {
         return BaseResponseEntity.ok(categoryVoMapper.toCategoryPageResponseVo(
                 getCategoriesUseCase.getCategories(categoryVoMapper.toGetCategoriesRequestDto(getCategoriesRequestVo))));
     }

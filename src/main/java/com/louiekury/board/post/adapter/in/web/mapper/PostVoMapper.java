@@ -60,8 +60,8 @@ public class PostVoMapper {
     }
 
     private GetPostSummaryResponseVo toGetPostSummaryResponseVo(PostResponseDto postResponseDto) {
-        return new GetPostSummaryResponseVo(toSummaryVo(postResponseDto), postResponseDto.getLikeCount(),
-                postResponseDto.getCommentCount(), postResponseDto.getLikedByMe());
+        return new GetPostSummaryResponseVo(toSummaryVo(postResponseDto), postResponseDto.getViewCount(),
+                postResponseDto.getLikeCount(), postResponseDto.getCommentCount(), postResponseDto.getLikedByMe());
     }
 
     public PostPageResponseVo toPostPageResponseVo(Page<PostResponseDto> postResponseDtoPage) {
