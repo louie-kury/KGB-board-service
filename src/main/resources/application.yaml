@@ -1,13 +1,23 @@
 spring:
-  config:
-    import: "optional:file:./.env[.properties]"
   application:
     name: board-service
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:${DB_HOST:localhost}:9092}
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      ack-mode: record
 
   datasource:
     url: jdbc:mysql://${DB_HOST:${MYSQL_HOST}}:${MYSQL_PORT:3306}/svc_community
     username: ${MYSQL_USER:vet_command}
     password: ${MYSQL_PASSWORD}
+
+media:
+  service-url: ${MEDIA_SERVICE_URL:http://media-service:8082}
+  internal-token-secret: ${MEDIA_INTERNAL_TOKEN_SECRET:}
 
 server:
   port: 8080
@@ -19,7 +29,7 @@ springdoc:
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+      defaultZone: http://localhost:8761/eureka/
 
 ---
 spring.config.activate.on-profile: docker
@@ -27,6 +37,6 @@ spring.config.activate.on-profile: docker
 eureka:
   client:
     service-url:
-      defaultZone: ${EUREKA_SERVER_URL:http://eureka:8761/eureka/}
+      defaultZone: http://eureka:8761/eureka/
   instance:
     prefer-ip-address: true

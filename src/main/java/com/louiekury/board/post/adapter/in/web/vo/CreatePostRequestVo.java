@@ -1,21 +1,23 @@
 package com.louiekury.board.post.adapter.in.web.vo;
 
+import com.louiekury.board.common.UuidFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import org.hibernate.validator.constraints.CodePointLength;
 
 @Getter
-@NoArgsConstructor
 public class CreatePostRequestVo {
-
     @NotBlank
-    private String boardId;
+    @Pattern(regexp = UuidFormat.REGEX)
+    private String boardUuid;
 
-    @NotBlank
-    private String categoryId;
+    @Schema(types = {"string", "null"}, format = "uuid", description = "생략하거나 null이면 카테고리 없이 등록합니다.")
+    @Pattern(regexp = UuidFormat.REGEX)
+    private String categoryUuid;
 
     @NotBlank
     @CodePointLength(max = 200)
@@ -24,6 +26,6 @@ public class CreatePostRequestVo {
     @NotBlank
     private String content;
 
-    @Size(max = 0, message = "첨부 없는 게시글만 작성할 수 있습니다.")
-    private List<String> mediaIds;
+    @Size(max = 5)
+    private List<@Pattern(regexp = UuidFormat.REGEX) String> mediaIds;
 }

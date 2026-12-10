@@ -15,7 +15,7 @@ public class PostDomain {
 
     public static final ZoneId TIME_ZONE = ZoneId.of("Asia/Seoul");
 
-    private final String uuid;
+    private final String postUuid;
     private final String boardUuid;
     private final String categoryUuid;
     private final String authorUuid;
@@ -23,10 +23,12 @@ public class PostDomain {
     private final String content;
     private final OffsetDateTime createdAt;
 
-    public static PostDomain create(String boardUuid, String categoryUuid, String authorUuid, String title, String content) {
+    public static PostDomain create(String boardUuid, String categoryUuid, String authorUuid,
+                                    String title, String content) {
         validateTitle(title);
         validateContent(content);
-        return new PostDomain(UUID.randomUUID().toString(), boardUuid, categoryUuid, authorUuid, title, content, now());
+        String postUuid = UUID.randomUUID().toString();
+        return new PostDomain(postUuid, boardUuid, categoryUuid, authorUuid, title, content, now());
     }
 
     public static void validateUpdate(String title, String content) {

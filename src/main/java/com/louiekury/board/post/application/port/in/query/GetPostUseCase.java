@@ -1,8 +1,8 @@
 package com.louiekury.board.post.application.port.in.query;
 
-import com.louiekury.board.post.application.port.in.dto.PostDetailResultDto;
+import com.louiekury.board.post.application.port.in.dto.PostResponseDto;
 
 public interface GetPostUseCase {
 
-    PostDetailResultDto getPost(String postId);
+    PostResponseDto getPost(String postUuid, String accountUuid);
 }

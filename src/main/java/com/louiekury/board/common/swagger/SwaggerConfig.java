@@ -6,6 +6,10 @@ import io.swagger.v3.oas.annotations.info.Info;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import io.swagger.v3.oas.annotations.servers.Server;
+import io.swagger.v3.oas.models.PathItem;
+import java.util.List;
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
@@ -16,5 +20,19 @@ import org.springframework.context.annotation.Configuration;
         security = @SecurityRequirement(name = "bearerAuth"))
 @SecurityScheme(name = "bearerAuth", type = SecuritySchemeType.HTTP, scheme = "bearer", bearerFormat = "JWT")
 public class SwaggerConfig {
+
+    @Bean
+    OpenApiCustomizer optionalPostReadAuthentication() {
+        return openApi -> {
+            for (String path : List.of("/api/posts", "/api/posts/{postUuid}")) {
+                PathItem pathItem = openApi.getPaths().get(path);
+                if (pathItem != null && pathItem.getGet() != null) {
+                    pathItem.getGet().setSecurity(List.of(
+                            new io.swagger.v3.oas.models.security.SecurityRequirement().addList("bearerAuth"),
+                            new io.swagger.v3.oas.models.security.SecurityRequirement()));
+                }
+            }
+        };
+    }
 
 }

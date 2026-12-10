@@ -1,0 +1,19 @@
+services:
+  board-service:
+    image: ${DEPLOY_IMAGE:?Set DEPLOY_IMAGE}
+    container_name: board-service
+    environment:
+      SPRING_APPLICATION_NAME: "${SPRING_APPLICATION_NAME:-board-service}"
+      SPRING_PROFILES_ACTIVE: docker
+      MYSQL_PORT: "${MYSQL_PORT:-3306}"
+      DB_HOST: "${DATA_SERVER_HOST:?}"
+      MYSQL_USER: "${REMOTE_DB_USER:?}"
+      MYSQL_PASSWORD: "${REMOTE_DB_PASSWORD:?}"
+      EUREKA_SERVER_URL: "${EUREKA_SERVER_URL:-http://eureka:8761/eureka/}"
+      MEDIA_SERVICE_URL: "${MEDIA_SERVICE_URL:-http://media-service:8082}"
+      MEDIA_INTERNAL_TOKEN_SECRET: "${MEDIA_INTERNAL_TOKEN_SECRET:-}"
+    networks: [app]
+networks:
+  app:
+    name: ${DOCKER_NETWORK:-louiekury-network}
+    external: true

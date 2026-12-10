@@ -1,29 +1,22 @@
 package com.louiekury.board.post.adapter.in.web.vo;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.OffsetDateTime;
-import lombok.Value;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
 
-@Value
-public class PostSummaryResponseVo {
+@Getter
+@AllArgsConstructor
+public final class PostSummaryResponseVo {
 
-    String postId;
-    String boardId;
-    Category category;
-    String title;
-    Author author;
-    OffsetDateTime createdAt;
-    OffsetDateTime updatedAt;
+    private final String postUuid;
+    private final String boardUuid;
+    @JsonProperty("category")
+    private final CategoryResponseVo categoryResponseVo;
+    private final String title;
+    @JsonProperty("author")
+    private final AuthorResponseVo authorResponseVo;
+    private final OffsetDateTime createdAt;
+    private final OffsetDateTime updatedAt;
 
-    @Value
-    public static class Category {
-        String categoryId;
-        String name;
-    }
-
-    @Value
-    public static class Author {
-        String memberId;
-        String nickname;
-        Object profileMedia;
-    }
 }

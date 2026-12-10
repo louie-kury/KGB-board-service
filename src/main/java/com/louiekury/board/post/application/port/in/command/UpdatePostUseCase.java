@@ -1,9 +1,9 @@
 package com.louiekury.board.post.application.port.in.command;
 
-import com.louiekury.board.post.application.port.in.dto.PostDetailResultDto;
+import com.louiekury.board.post.application.port.in.dto.PostResponseDto;
 import com.louiekury.board.post.application.port.in.dto.UpdatePostRequestDto;
 
 public interface UpdatePostUseCase {
 
-    PostDetailResultDto updatePost(String postId, UpdatePostRequestDto request, String authorUuid);
+    PostResponseDto updatePost(String postUuid, UpdatePostRequestDto updatePostRequestDto, String authorUuid);
 }

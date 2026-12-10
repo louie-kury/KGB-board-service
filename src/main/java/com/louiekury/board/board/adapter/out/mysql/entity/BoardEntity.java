@@ -18,6 +18,7 @@ public class BoardEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Getter(AccessLevel.NONE)
     private Long id;
 
     @Column(name = "uuid", nullable = false, updatable = false, length = 36, columnDefinition = "CHAR(36)")

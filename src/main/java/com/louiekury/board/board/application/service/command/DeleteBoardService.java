@@ -9,16 +9,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DeleteBoardService implements DeleteBoardUseCase {
 
-    private final BoardRepositoryPort boardRepository;
+    private final BoardRepositoryPort boardRepositoryPort;
 
-    public DeleteBoardService(BoardRepositoryPort boardRepository) {
-        this.boardRepository = boardRepository;
+    public DeleteBoardService(BoardRepositoryPort boardRepositoryPort) {
+        this.boardRepositoryPort = boardRepositoryPort;
     }
 
     @Override
     @Transactional
-    public void deleteBoard(String uuid) {
-        if (!boardRepository.deleteByUuid(uuid)) {
+    public void deleteBoard(String boardUuid) {
+        if (!boardRepositoryPort.deleteByUuid(boardUuid)) {
             throw new BoardNotFoundException();
         }
     }
