@@ -6,12 +6,14 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "post_like")
+@Table(name = "post_like", uniqueConstraints = @UniqueConstraint(name = "uk_post_like", columnNames = {"post_uuid", "actor_uuid"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PostLikeEntity {
 
@@ -22,6 +24,7 @@ public class PostLikeEntity {
     @Column(name = "post_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
     private String postUuid;
 
+    @Getter
     @Column(name = "actor_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
     private String actorUuid;
 

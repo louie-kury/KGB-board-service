@@ -63,13 +63,25 @@ class PostVisibilityIntegrationTest {
                 .andExpect(jsonPath("$.data.content[0].postUuid").value(popularPostUuid))
                 .andExpect(jsonPath("$.data.content[0].viewCount").value(23))
                 .andExpect(jsonPath("$.data.content[0].likeCount").value(4))
+                .andExpect(jsonPath("$.data.content[0].commentCount").value(0))
                 .andExpect(jsonPath("$.data.content[1].postUuid").value(newerPostUuid))
                 .andExpect(jsonPath("$.data.content[1].viewCount").value(0))
-                .andExpect(jsonPath("$.data.content[1].likeCount").value(0));
+                .andExpect(jsonPath("$.data.content[1].likeCount").value(0))
+                .andExpect(jsonPath("$.data.content[1].commentCount").value(0));
         mockMvc.perform(get("/api/posts/{postUuid}", popularPostUuid))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.viewCount").value(23))
                 .andExpect(jsonPath("$.data.likeCount").value(4));
+    }
+
+    @Test
+    void documentsCountsOnEachPostInTheList() throws Exception {
+        mockMvc.perform(get("/api/docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas.PostPageResponseVo.properties.content.items['$ref']")
+                        .value("#/components/schemas/GetPostSummaryResponseVo"))
+                .andExpect(jsonPath("$.components.schemas.GetPostSummaryResponseVo.properties.likeCount.format").value("int64"))
+                .andExpect(jsonPath("$.components.schemas.GetPostSummaryResponseVo.properties.commentCount.format").value("int64"));
     }
 
     @Test
