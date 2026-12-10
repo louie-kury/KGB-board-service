@@ -5,6 +5,7 @@ import com.louiekury.board.post.domain.exception.InvalidPostFilterException;
 import com.louiekury.board.post.domain.exception.PostImageLinkException;
 import com.louiekury.board.post.adapter.in.web.PostController;
 import com.louiekury.board.post.domain.exception.PostNotFoundException;
+import com.louiekury.board.post.domain.exception.PostLikeUnavailableException;
 import com.louiekury.board.post.domain.exception.PostTargetNotFoundException;
 import com.louiekury.board.post.domain.exception.PostUpdateForbiddenException;
 import org.springframework.http.HttpStatus;
@@ -23,6 +24,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice(assignableTypes = PostController.class)
 public class PostExceptionHandler {
+
+    @ExceptionHandler(PostLikeUnavailableException.class)
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public PostErrorResponseVo likeUnavailable(PostLikeUnavailableException postLikeUnavailableException) {
+        return new PostErrorResponseVo(503, "SERVICE_UNAVAILABLE", postLikeUnavailableException.getMessage());
+    }
 
     @ExceptionHandler(PostUpdateForbiddenException.class)
     @ResponseStatus(HttpStatus.FORBIDDEN)

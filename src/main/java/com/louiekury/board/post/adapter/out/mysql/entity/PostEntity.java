@@ -79,6 +79,10 @@ public class PostEntity {
         this.updatedAt = updatedAt;
     }
 
+    public void adjustLikeCount(int delta) {
+        this.likeCount += delta;
+    }
+
     public void softDelete(LocalDateTime deletedAt) {
         this.deletedAt = deletedAt;
     }
