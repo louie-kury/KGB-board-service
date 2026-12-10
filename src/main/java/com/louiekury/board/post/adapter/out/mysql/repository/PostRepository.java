@@ -11,6 +11,13 @@ import org.springframework.data.repository.query.Param;
 
 public interface PostRepository extends JpaRepository<PostEntity, Long> {
 
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("""
+            select p from PostEntity p where p.uuid = :postUuid and p.deletedAt is null
+                and p.likeCount > :immediateLimit
+            """)
+    Optional<PostEntity> findPopularForShare(@Param("postUuid") String postUuid, @Param("immediateLimit") int immediateLimit);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<PostEntity> findByUuidAndDeletedAtIsNull(String postUuid);
 

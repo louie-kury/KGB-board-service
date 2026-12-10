@@ -32,6 +32,15 @@ Board 컨테이너는 `deploy/service.yml`에 지정된 `docker` Spring 프로�
 
 배포는 이 저장소의 `deploy/service.yml` 만 사용하고, 네트워크 `louiekury-network` 에 붙습니다. 프로젝트 이름은 `deploy-service` 입니다. 바꾸려면 변수 `COMPOSE_PROJECT_NAME`, `DOCKER_NETWORK` 를 둡니다.
 
+## 게시글 좋아요
+
+Board는 현재 좋아요가 101개 이상인 게시글의 등록·취소 요청을 `community.post.like.v1` 토픽으로 보냅니다. 기존 Kafka 클러스터에는 배포 전에 다음 명령으로 토픽을 준비합니다.
+
+```bash
+kafka-topics.sh --bootstrap-server "$KAFKA_BOOTSTRAP_SERVERS" --create --if-not-exists \
+  --topic community.post.like.v1 --partitions 3 --replication-factor 1 --config cleanup.policy=delete
+```
+
 ## 배포 확인
 
 Actions 에서 개발 PC 배포 또는 운영 EC2 배포가 성공했는지 확인합니다. 실패 로그에는 비어 있는 키 이름만 나오고 값은 나오지 않습니다.

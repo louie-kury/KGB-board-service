@@ -4,6 +4,11 @@ spring:
 
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:${DB_HOST:localhost}:9092}
+    producer:
+      acks: all
+      properties:
+        "[enable.idempotence]": true
+        "[max.block.ms]": 3000
     consumer:
       auto-offset-reset: earliest
       enable-auto-commit: false
@@ -14,6 +19,9 @@ spring:
     url: jdbc:mysql://${DB_HOST:${MYSQL_HOST}}:${MYSQL_PORT:3306}/svc_community
     username: ${MYSQL_USER:vet_command}
     password: ${MYSQL_PASSWORD}
+
+board:
+  post-like-topic: community.post.like.v1
 
 media:
   service-url: ${MEDIA_SERVICE_URL:http://media-service:8082}
