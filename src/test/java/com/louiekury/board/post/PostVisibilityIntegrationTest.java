@@ -2,6 +2,7 @@ package com.louiekury.board.post;
 
 import com.jayway.jsonpath.JsonPath;
 import com.louiekury.board.board.adapter.out.mysql.entity.BoardEntity;
+import com.louiekury.board.category.adapter.out.mysql.entity.CategoryEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.PostEntity;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
@@ -154,6 +155,36 @@ class PostVisibilityIntegrationTest {
         mockMvc.perform(updateRequest(UUID.randomUUID().toString()).header("X-Account-Id", authorUuid))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void editingTextKeepsTheSelectedCategoryInDetailAndFilteredList() throws Exception {
+        String boardUuid = UUID.randomUUID().toString();
+        String categoryUuid = UUID.randomUUID().toString();
+        String authorUuid = UUID.randomUUID().toString();
+        entityManager.persist(new BoardEntity(boardUuid, "qa-board"));
+        entityManager.persist(new CategoryEntity(categoryUuid, "qa-category"));
+        entityManager.flush();
+
+        String responseBody = mockMvc.perform(post("/api/posts").header("X-Account-Id", authorUuid)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"boardUuid":"%s","categoryUuid":"%s","title":"제목","content":"본문"}
+                                """.formatted(boardUuid, categoryUuid)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.category.categoryUuid").value(categoryUuid))
+                .andReturn().getResponse().getContentAsString();
+        String postUuid = JsonPath.read(responseBody, "$.data.postUuid");
+        mockMvc.perform(updateRequest(postUuid).header("X-Account-Id", authorUuid))
+                .andExpect(status().isOk());
+        entityManager.flush();
+        entityManager.clear();
+        mockMvc.perform(get("/api/posts/{postUuid}", postUuid))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.category.categoryUuid").value(categoryUuid));
+        mockMvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("categoryUuid", categoryUuid))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].postUuid").value(postUuid));
     }
 
     private MockHttpServletRequestBuilder updateRequest(String postUuid) {
