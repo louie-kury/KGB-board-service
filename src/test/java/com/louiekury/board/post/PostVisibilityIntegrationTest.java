@@ -55,6 +55,16 @@ class PostVisibilityIntegrationTest {
     private PostAttachmentCleanupWorker postAttachmentCleanupWorker;
 
     @Test
+    void createRejectsNullAttachmentBeforeMapping() throws Exception {
+        String body = """
+                {"boardUuid":"%s","title":"사진","content":"본문","mediaIds":[null]}
+                """.formatted(UUID.randomUUID());
+        mockMvc.perform(post("/api/posts").header("X-Account-Id", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void listAndDetailReturnStoredViewAndLikeCounts() throws Exception {
         String boardUuid = UUID.randomUUID().toString();
         String authorUuid = UUID.randomUUID().toString();
