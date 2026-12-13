@@ -1,5 +1,6 @@
 package com.louiekury.board.post.application.service.command;
 
+import org.springframework.beans.factory.annotation.Value;
 import com.louiekury.board.post.application.port.in.command.UpdatePostUseCase;
 import com.louiekury.board.post.application.port.in.dto.PostResponseDto;
 import com.louiekury.board.post.application.port.in.dto.UpdatePostRequestDto;
@@ -15,11 +16,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class UpdatePostService implements UpdatePostUseCase {
 
+    private final boolean replacementEnabled;
     private final PostRepositoryPort postRepositoryPort;
 
     private final PostImageLinkPort postImageLinkPort;
 
-    public UpdatePostService(PostRepositoryPort postRepositoryPort, PostImageLinkPort postImageLinkPort) {
+    public UpdatePostService(PostRepositoryPort postRepositoryPort, PostImageLinkPort postImageLinkPort,
+                                 @Value("${media.replacement-enabled:false}") boolean replacementEnabled) {
+        this.replacementEnabled = replacementEnabled;
         this.postImageLinkPort = postImageLinkPort;
         this.postRepositoryPort = postRepositoryPort;
     }
@@ -30,6 +34,9 @@ public class UpdatePostService implements UpdatePostUseCase {
         PostDomain.validateUpdate(updatePostRequestDto.getTitle(), updatePostRequestDto.getContent(), mediaIds != null);
         if (mediaIds != null && new HashSet<>(mediaIds).size() != mediaIds.size()) {
             throw new IllegalArgumentException("사진 ID가 중복되었습니다.");
+        }
+        if (mediaIds != null && !replacementEnabled) {
+            throw new PostImageLinkException("미디어 서비스에서 사진 교체를 아직 지원하지 않습니다.", null);
         }
         PostResponseDto postResponseDto = postRepositoryPort.update(postUuid, authorUuid, updatePostRequestDto);
         if (mediaIds != null) {

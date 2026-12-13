@@ -1,5 +1,6 @@
 package com.louiekury.board.post.adapter.out.mysql;
 
+import org.springframework.beans.factory.annotation.Value;
 import com.louiekury.board.board.adapter.out.mysql.entity.BoardEntity;
 import com.louiekury.board.board.adapter.out.mysql.repository.BoardRepository;
 import com.louiekury.board.category.adapter.out.mysql.entity.CategoryEntity;
@@ -30,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort {
 
+    private final boolean replacementEnabled;
     private final PostAttachmentCleanupRepository postAttachmentCleanupRepository;
     private final PostRepository postRepository;
     private final PostEntityMapper postEntityMapper;
@@ -39,7 +41,9 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
 
     public PostRepositoryAdapter(PostRepository postRepository, PostEntityMapper postEntityMapper,
                                  PostReadRepository postReadRepository, BoardRepository boardRepository,
-                                 CategoryRepository categoryRepository, PostAttachmentCleanupRepository postAttachmentCleanupRepository) {
+                                 CategoryRepository categoryRepository, PostAttachmentCleanupRepository postAttachmentCleanupRepository,
+                                 @Value("${media.replacement-enabled:false}") boolean replacementEnabled) {
+        this.replacementEnabled = replacementEnabled;
         this.postAttachmentCleanupRepository = postAttachmentCleanupRepository;
         this.postRepository = postRepository;
         this.postEntityMapper = postEntityMapper;
@@ -85,7 +89,9 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
     @Transactional
     public void delete(String postUuid, String authorUuid) {
         findOwnedPost(postUuid, authorUuid).softDelete(PostDomain.now().toLocalDateTime());
-        postAttachmentCleanupRepository.save(new PostAttachmentCleanupEntity(postUuid, authorUuid));
+        if (replacementEnabled) {
+            postAttachmentCleanupRepository.save(new PostAttachmentCleanupEntity(postUuid, authorUuid));
+        }
     }
 
     private PostEntity findOwnedPost(String postUuid, String authorUuid) {

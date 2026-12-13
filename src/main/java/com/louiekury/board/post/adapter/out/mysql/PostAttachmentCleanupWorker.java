@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.TransactionStatus;
@@ -16,6 +17,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Slf4j
 @Component
+@ConditionalOnProperty(name = "media.replacement-enabled", havingValue = "true")
 @RequiredArgsConstructor
 public class PostAttachmentCleanupWorker {
     private final PostAttachmentCleanupRepository postAttachmentCleanupRepository;
