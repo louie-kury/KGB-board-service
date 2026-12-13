@@ -10,5 +10,7 @@ public interface PostRepositoryPort {
 
     PostResponseDto update(String postUuid, String authorUuid, UpdatePostRequestDto updatePostRequestDto);
 
+    void lockForImageAttachment(String postUuid, String authorUuid);
+
     void delete(String postUuid, String authorUuid);
 }

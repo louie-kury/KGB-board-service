@@ -3,6 +3,7 @@ package com.louiekury.board.post.adapter.in.web;
 import com.louiekury.board.common.UuidFormat;
 import com.louiekury.board.common.response.BaseResponseEntity;
 import com.louiekury.board.post.adapter.in.web.mapper.PostVoMapper;
+import com.louiekury.board.post.adapter.in.web.vo.AttachPostImageRequestVo;
 import com.louiekury.board.post.adapter.in.web.vo.CreatePostRequestVo;
 import com.louiekury.board.post.adapter.in.web.vo.CreatePostResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.GetPostDetailResponseVo;
@@ -11,6 +12,7 @@ import com.louiekury.board.post.adapter.in.web.vo.PostDetailResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostLikeResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostPageResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.UpdatePostRequestVo;
+import com.louiekury.board.post.application.port.in.command.AttachPostImageUseCase;
 import com.louiekury.board.post.application.port.in.command.CreatePostUseCase;
 import com.louiekury.board.post.application.port.in.command.DeletePostUseCase;
 import com.louiekury.board.post.application.port.in.command.RequestPostLikeUseCase;
@@ -57,6 +59,7 @@ public class PostController {
     private static final java.util.regex.Pattern ACCOUNT_UUID = java.util.regex.Pattern.compile(UuidFormat.REGEX);
     private static final String ACCOUNT_HEADER = "X-Account-Id";
 
+    private final AttachPostImageUseCase attachPostImageUseCase;
     private final CreatePostUseCase createPostUseCase;
     private final UpdatePostUseCase updatePostUseCase;
     private final DeletePostUseCase deletePostUseCase;
@@ -65,9 +68,11 @@ public class PostController {
     private final RequestPostLikeUseCase requestPostLikeUseCase;
     private final PostVoMapper postVoMapper;
 
-    public PostController(CreatePostUseCase createPostUseCase, UpdatePostUseCase updatePostUseCase,
+    public PostController(AttachPostImageUseCase attachPostImageUseCase,
+                          CreatePostUseCase createPostUseCase, UpdatePostUseCase updatePostUseCase,
                           DeletePostUseCase deletePostUseCase, GetPostsUseCase getPostsUseCase,
                           GetPostUseCase getPostUseCase, RequestPostLikeUseCase requestPostLikeUseCase, PostVoMapper postVoMapper) {
+        this.attachPostImageUseCase = attachPostImageUseCase;
         this.createPostUseCase = createPostUseCase;
         this.updatePostUseCase = updatePostUseCase;
         this.deletePostUseCase = deletePostUseCase;
@@ -331,6 +336,17 @@ public class PostController {
                 && (accountHeaderValues.length != 1 || !ACCOUNT_UUID.matcher(accountHeaderValues[0]).matches())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "X-Account-Id 헤더에 올바른 UUID가 필요합니다.");
         }
+    }
+
+    @PostMapping("/{postUuid}/attachments")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "게시글 작성자가 업로드한 이미지 추가")
+    public void attachImage(
+            @PathVariable @Pattern(regexp = UuidFormat.REGEX) String postUuid,
+            @Parameter(hidden = true) @RequestHeader(ACCOUNT_HEADER) UUID accountUuid,
+            @Valid @RequestBody AttachPostImageRequestVo attachPostImageRequestVo) {
+        attachPostImageUseCase.attach(postVoMapper.toAttachPostImageRequestDto(
+                postUuid, accountUuid, attachPostImageRequestVo));
     }
 
     @PutMapping("/{postUuid}/like")
