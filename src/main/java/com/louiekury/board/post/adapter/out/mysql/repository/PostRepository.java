@@ -11,6 +11,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface PostRepository extends JpaRepository<PostEntity, Long> {
 
+    boolean existsByUuidAndDeletedAtIsNullAndLikeCountGreaterThan(String postUuid, int immediateLimit);
+
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("""
             select p from PostEntity p where p.uuid = :postUuid and p.deletedAt is null

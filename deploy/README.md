@@ -41,6 +41,31 @@ kafka-topics.sh --bootstrap-server "$KAFKA_BOOTSTRAP_SERVERS" --create --if-not-
   --topic community.post.like.v1 --partitions 3 --replication-factor 1 --config cleanup.policy=delete
 ```
 
+## 게시글 좋아요 확정 이벤트 (#49)
+
+기존 요청 토픽 `community.post.like.v1`은 그대로 사용합니다. 좋아요가 새로 저장될 때 Board는 같은 트랜잭션에서 `outbox`에 `board.post-like.confirmed`를 기록합니다. Kafka 키와 `aggregateUuid`는 게시글 UUID입니다. `payload.actorUuid`는 좋아요를 누른 계정이고 `payload.authorUuid`는 게시글 작성자입니다.
+
+1. 알림팀과 원본 및 DLT 이름, 파티션 수, 보관 기간, 생성 권한, 소비 시작 시점을 확정합니다. 아래 예시는 제안된 이름을 사용합니다. 운영 클러스터에 맞게 변수와 인증 설정을 준비합니다.
+
+```bash
+for topic in board.post-like.v1 board.post-like.v1.dlt; do
+  kafka-topics.sh --bootstrap-server "${KAFKA_BOOTSTRAP_SERVERS:?}" --create --if-not-exists \
+    --topic "$topic" --partitions "${PARTITIONS:?}" --replication-factor "${REPLICAS:?}" \
+    --config cleanup.policy=delete --config retention.ms="${RETENTION_MS:?}"
+  kafka-topics.sh --bootstrap-server "$KAFKA_BOOTSTRAP_SERVERS" --describe --topic "$topic"
+done
+```
+
+2. 두 토픽의 실제 파티션 수가 같은지 확인합니다. Board 계정으로 원본 쓰기, 알림 계정으로 원본과 소비자 그룹 읽기 및 DLT 쓰기를 확인합니다. DLT 전송과 재처리는 알림팀이 담당합니다.
+3. Compose 배포 시 기본값 `-`는 발행만 중지합니다. 중지 중에도 outbox에 쌓이며 활성화하면 이전 이벤트도 발행합니다. 과거 알림 발송 범위를 정하고 알림팀의 `eventId` 중복 제거 준비를 확인한 뒤 GitHub Environment의 `BOARD_POST_LIKE_CONFIRMED_CRON`을 `* * * * * *`로 설정하고 재배포합니다. Compose 외부에서 직접 실행하면 기본적으로 매초 발행합니다.
+4. 실패한 행은 다음 실행에서 같은 키와 본문으로 재시도합니다. 전송 후 DB 반영 전에 중단되면 중복 수신할 수 있습니다. 가장 오래된 미발행 행이 계속 실패하면 후속 발행도 지연되므로 발행 오류와 미발행 건수를 확인합니다.
+
+### 2026-12-13 격리 검증
+
+- Board 전체 테스트 28건 통과. 별도로 MySQL 8.4와 Embedded Kafka에서 `PostLikeIntegrationTest` 8건 통과.
+- 외부 네트워크를 차단한 Kafka 3.9.1에서 원본과 DLT를 각각 3파티션으로 생성했습니다. 임시 Board 계정으로 원본에 쓴 `qa-event`를 임시 알림 계정으로 읽고 DLT에 쓴 뒤 동일한 본문을 확인했습니다. 실제 알림 애플리케이션과 운영 ACL은 별도 검증이 필요합니다.
+- MockMvc 요청부터 Kafka 수신까지 99·100개 즉시 경로와 101개 배치 경로의 키와 본문을 확인했습니다. 중복·취소·롤백, 재등록 시 새 ID, 전송 실패 후 재시도, 100개 경계 동시 요청도 검증했습니다.
+
 ## 배포 확인
 
 Actions 에서 개발 PC 배포 또는 운영 EC2 배포가 성공했는지 확인합니다. 실패 로그에는 비어 있는 키 이름만 나오고 값은 나오지 않습니다.
