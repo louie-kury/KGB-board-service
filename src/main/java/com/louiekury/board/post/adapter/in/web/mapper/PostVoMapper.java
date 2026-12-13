@@ -2,6 +2,7 @@ package com.louiekury.board.post.adapter.in.web.mapper;
 
 import com.louiekury.board.post.adapter.in.web.vo.AuthorResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.CategoryResponseVo;
+import com.louiekury.board.post.adapter.in.web.vo.AttachPostImageRequestVo;
 import com.louiekury.board.post.adapter.in.web.vo.CreatePostRequestVo;
 import com.louiekury.board.post.adapter.in.web.vo.CreatePostResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.GetPostDetailResponseVo;
@@ -12,6 +13,7 @@ import com.louiekury.board.post.adapter.in.web.vo.PostLikeResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostPageResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostSummaryResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.UpdatePostRequestVo;
+import com.louiekury.board.post.application.port.in.dto.AttachPostImageRequestDto;
 import com.louiekury.board.post.application.port.in.dto.CreatePostRequestDto;
 import com.louiekury.board.post.application.port.in.dto.CreatePostResponseDto;
 import com.louiekury.board.post.application.port.in.dto.GetPostsRequestDto;
@@ -25,6 +27,12 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class PostVoMapper {
+
+    public AttachPostImageRequestDto toAttachPostImageRequestDto(
+            String postUuid, UUID accountUuid, AttachPostImageRequestVo attachPostImageRequestVo) {
+        return new AttachPostImageRequestDto(UUID.fromString(postUuid), accountUuid,
+                UUID.fromString(attachPostImageRequestVo.getMediaId()));
+    }
 
     public PostLikeRequestDto toPostLikeRequestDto(String postUuid, UUID actorUuid, String requestUuid, boolean requestedLiked) {
         return new PostLikeRequestDto(UUID.fromString(postUuid), actorUuid, UUID.fromString(requestUuid), requestedLiked);

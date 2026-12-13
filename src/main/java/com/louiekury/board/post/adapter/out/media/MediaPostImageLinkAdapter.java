@@ -11,15 +11,20 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Component
 public class MediaPostImageLinkAdapter implements PostImageLinkPort {
+    private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Duration TOKEN_LIFETIME = Duration.ofSeconds(30);
     private static final Base64.Encoder URL = Base64.getUrlEncoder().withoutPadding();
 
@@ -32,6 +37,36 @@ public class MediaPostImageLinkAdapter implements PostImageLinkPort {
             @Value("${media.internal-token-secret:}") String secret) {
         this.serviceUrl = serviceUrl == null ? "" : serviceUrl.replaceAll("/+$", "");
         this.secret = secret == null ? new byte[0] : secret.getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Override
+    public Set<UUID> findLinkedMediaIds(UUID postId) {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(serviceUrl
+                    + "/api/media/attachments?targetType=POST&targetUuid=" + postId))
+                    .timeout(Duration.ofSeconds(3)).GET().build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                throw new PostImageLinkException();
+            }
+            JsonNode items = JSON.readTree(response.body()).path("data");
+            if (!items.isArray()) {
+                throw new PostImageLinkException();
+            }
+            Set<UUID> mediaIdSet = new HashSet<>();
+            for (JsonNode item : items) {
+                if (!postId.toString().equalsIgnoreCase(item.path("targetUuid").asString())) {
+                    throw new PostImageLinkException();
+                }
+                mediaIdSet.add(UUID.fromString(item.path("mediaId").asString()));
+            }
+            return mediaIdSet;
+        } catch (InterruptedException interruptedException) {
+            Thread.currentThread().interrupt();
+            throw new PostImageLinkException();
+        } catch (java.io.IOException | RuntimeException exception) {
+            throw new PostImageLinkException();
+        }
     }
 
     @Override
