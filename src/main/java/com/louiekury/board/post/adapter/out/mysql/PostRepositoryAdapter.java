@@ -73,6 +73,11 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
     }
 
     @Override
+    public void lockForImageAttachment(String postUuid, String authorUuid) {
+        findOwnedPost(postUuid, authorUuid);
+    }
+
+    @Override
     @Transactional
     public void delete(String postUuid, String authorUuid) {
         findOwnedPost(postUuid, authorUuid).softDelete(PostDomain.now().toLocalDateTime());
