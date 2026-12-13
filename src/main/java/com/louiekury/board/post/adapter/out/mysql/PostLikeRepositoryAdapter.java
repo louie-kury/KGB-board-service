@@ -2,6 +2,7 @@ package com.louiekury.board.post.adapter.out.mysql;
 
 import com.louiekury.board.post.adapter.out.mysql.entity.PostEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.PostLikeEntity;
+import com.louiekury.board.post.adapter.out.mysql.entity.PostLikeOutboxEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.ReactionRequestEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.ReactionRequestId;
 import com.louiekury.board.post.adapter.out.mysql.repository.PostRepository;
@@ -21,14 +22,17 @@ import java.util.UUID;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
 
 @Repository
 public class PostLikeRepositoryAdapter implements PostLikeRepositoryPort {
 
     private final PostRepository postRepository;
     private final EntityManager entityManager;
+    private final JsonMapper jsonMapper;
 
-    public PostLikeRepositoryAdapter(PostRepository postRepository, EntityManager entityManager) {
+    public PostLikeRepositoryAdapter(PostRepository postRepository, EntityManager entityManager, JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
         this.postRepository = postRepository;
         this.entityManager = entityManager;
     }
@@ -36,9 +40,8 @@ public class PostLikeRepositoryAdapter implements PostLikeRepositoryPort {
     @Override
     public boolean reserveForKafkaOrApply(PostLikeRequestDto postLikeRequestDto, int immediateLimit) {
         String postUuid = postLikeRequestDto.getPostUuid().toString();
-        // 인기 글의 발행자끼리는 공유 잠금을 사용하고, 집계와 즉시 반영은 쓰기 잠금으로 직렬화한다.
-        PostEntity postEntity = postRepository.findPopularForShare(postUuid, immediateLimit)
-                .orElseGet(() -> postRepository.findByUuidAndDeletedAtIsNull(postUuid).orElseThrow(PostNotFoundException::new));
+        // MySQL은 조건에서 제외된 행에도 공유 잠금을 잡을 수 있다. 즉시 경로는 처음부터 쓰기 잠금을 잡는다.
+        PostEntity postEntity = lockPost(postUuid, immediateLimit);
         ReactionRequestId reactionRequestId = requestId(postLikeRequestDto);
         if (entityManager.find(ReactionRequestEntity.class, reactionRequestId) != null) {
             return false;
@@ -58,6 +61,16 @@ public class PostLikeRepositoryAdapter implements PostLikeRepositoryPort {
                 .setParameter("pending", ReactionRequestEntity.PENDING).executeUpdate();
         applyStates(postEntity, Map.of(postLikeRequestDto.getActorUuid().toString(), postLikeRequestDto.isRequestedLiked()));
         return false;
+    }
+
+    private PostEntity lockPost(String postUuid, int immediateLimit) {
+        if (postRepository.existsByUuidAndDeletedAtIsNullAndLikeCountGreaterThan(postUuid, immediateLimit)) {
+            PostEntity popularPostEntity = postRepository.findPopularForShare(postUuid, immediateLimit).orElse(null);
+            if (popularPostEntity != null) {
+                return popularPostEntity;
+            }
+        }
+        return postRepository.findByUuidAndDeletedAtIsNull(postUuid).orElseThrow(PostNotFoundException::new);
     }
 
     @Override
@@ -117,6 +130,7 @@ public class PostLikeRepositoryAdapter implements PostLikeRepositoryPort {
             PostLikeEntity postLikeEntity = likesByActor.get(entry.getKey());
             if (entry.getValue() && postLikeEntity == null) {
                 entityManager.persist(new PostLikeEntity(postEntity.getUuid(), entry.getKey(), null, PostDomain.now().toLocalDateTime()));
+                entityManager.persist(new PostLikeOutboxEntity(postEntity, entry.getKey(), jsonMapper));
                 delta++;
             } else if (!entry.getValue() && postLikeEntity != null) {
                 entityManager.remove(postLikeEntity);
