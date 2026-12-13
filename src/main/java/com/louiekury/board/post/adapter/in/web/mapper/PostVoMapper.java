@@ -54,7 +54,8 @@ public class PostVoMapper {
     }
 
     public UpdatePostRequestDto toUpdatePostDto(UpdatePostRequestVo updatePostRequestVo) {
-        return new UpdatePostRequestDto(updatePostRequestVo.getTitle(), updatePostRequestVo.getContent());
+        return new UpdatePostRequestDto(updatePostRequestVo.getTitle(), updatePostRequestVo.getContent(),
+                updatePostRequestVo.getMediaIds() == null ? null : mediaIds(updatePostRequestVo.getMediaIds()));
     }
 
     public CreatePostResponseVo toCreatePostResponseVo(CreatePostResponseDto createPostResponseDto) {

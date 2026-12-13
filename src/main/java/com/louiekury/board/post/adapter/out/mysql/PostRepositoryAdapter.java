@@ -18,6 +18,8 @@ import com.louiekury.board.post.domain.exception.PostNotFoundException;
 import com.louiekury.board.post.domain.exception.PostTargetNotFoundException;
 import com.louiekury.board.post.domain.exception.PostUpdateForbiddenException;
 import com.louiekury.board.post.domain.model.PostDomain;
+import com.louiekury.board.post.adapter.out.mysql.entity.PostAttachmentCleanupEntity;
+import com.louiekury.board.post.adapter.out.mysql.repository.PostAttachmentCleanupRepository;
 import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -28,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort {
 
+    private final PostAttachmentCleanupRepository postAttachmentCleanupRepository;
     private final PostRepository postRepository;
     private final PostEntityMapper postEntityMapper;
     private final PostReadRepository postReadRepository;
@@ -36,7 +39,8 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
 
     public PostRepositoryAdapter(PostRepository postRepository, PostEntityMapper postEntityMapper,
                                  PostReadRepository postReadRepository, BoardRepository boardRepository,
-                                 CategoryRepository categoryRepository) {
+                                 CategoryRepository categoryRepository, PostAttachmentCleanupRepository postAttachmentCleanupRepository) {
+        this.postAttachmentCleanupRepository = postAttachmentCleanupRepository;
         this.postRepository = postRepository;
         this.postEntityMapper = postEntityMapper;
         this.postReadRepository = postReadRepository;
@@ -76,6 +80,7 @@ public class PostRepositoryAdapter implements PostQueryPort, PostRepositoryPort 
     @Transactional
     public void delete(String postUuid, String authorUuid) {
         findOwnedPost(postUuid, authorUuid).softDelete(PostDomain.now().toLocalDateTime());
+        postAttachmentCleanupRepository.save(new PostAttachmentCleanupEntity(postUuid, authorUuid));
     }
 
     private PostEntity findOwnedPost(String postUuid, String authorUuid) {

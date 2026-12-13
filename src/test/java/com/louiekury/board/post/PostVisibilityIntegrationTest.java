@@ -4,6 +4,12 @@ import com.jayway.jsonpath.JsonPath;
 import com.louiekury.board.board.adapter.out.mysql.entity.BoardEntity;
 import com.louiekury.board.category.adapter.out.mysql.entity.CategoryEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.PostEntity;
+import com.louiekury.board.post.adapter.out.mysql.entity.PostAttachmentCleanupEntity;
+import com.louiekury.board.post.adapter.out.mysql.PostAttachmentCleanupWorker;
+import com.louiekury.board.post.application.port.out.PostImageLinkPort;
+import com.louiekury.board.post.domain.exception.PostImageLinkException;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import java.util.List;
 import jakarta.persistence.EntityManager;
 import java.time.LocalDateTime;
 import java.util.UUID;
@@ -17,6 +23,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -39,6 +47,12 @@ class PostVisibilityIntegrationTest {
 
     @Autowired
     private EntityManager entityManager;
+
+    @MockitoBean
+    private PostImageLinkPort postImageLinkPort;
+
+    @Autowired
+    private PostAttachmentCleanupWorker postAttachmentCleanupWorker;
 
     @Test
     void listAndDetailReturnStoredViewAndLikeCounts() throws Exception {
@@ -141,6 +155,21 @@ class PostVisibilityIntegrationTest {
                 .setParameter("postUuid", postUuid)
                 .getSingleResult();
         assertNotNull(deletedAt);
+        assertNotNull(entityManager.find(PostAttachmentCleanupEntity.class, postUuid));
+        UUID deletedPostId = UUID.fromString(postUuid);
+        UUID uploaderId = UUID.fromString(authorUuid);
+        doThrow(new PostImageLinkException()).doNothing().when(postImageLinkPort)
+                .replace(deletedPostId, List.of(), uploaderId);
+        postAttachmentCleanupWorker.processPending();
+        entityManager.flush();
+        assertNotNull(entityManager.find(PostAttachmentCleanupEntity.class, postUuid));
+        entityManager.createQuery("update PostAttachmentCleanupEntity e set e.nextAttemptAt = :now where e.postUuid = :id")
+                .setParameter("now", java.time.Instant.now().minusSeconds(1)).setParameter("id", postUuid).executeUpdate();
+        entityManager.clear();
+        postAttachmentCleanupWorker.processPending();
+        entityManager.flush();
+        assertNull(entityManager.find(PostAttachmentCleanupEntity.class, postUuid));
+        verify(postImageLinkPort, times(2)).replace(deletedPostId, List.of(), uploaderId);
         mockMvc.perform(get("/api/posts").param("boardUuid", boardUuid))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.totalElements").value(1))
@@ -200,6 +229,35 @@ class PostVisibilityIntegrationTest {
         mockMvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("categoryUuid", categoryUuid))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[0].postUuid").value(postUuid));
+    }
+
+    @Test
+    void replacesPhotosOnlyWhenListIsPresentAndAuthorMatches() throws Exception {
+        UUID postUuid = UUID.randomUUID();
+        UUID authorUuid = UUID.randomUUID();
+        UUID mediaId = UUID.randomUUID();
+        String boardUuid = UUID.randomUUID().toString();
+        entityManager.persist(new BoardEntity(boardUuid, "photos-" + boardUuid));
+        entityManager.persist(new PostEntity(postUuid.toString(), boardUuid, null, authorUuid.toString(),
+                "제목", "본문", LocalDateTime.now()));
+        mockMvc.perform(updateRequest(postUuid.toString()).header("X-Account-Id", authorUuid))
+                .andExpect(status().isOk());
+        String body = "{\"mediaIds\":[\"" + mediaId + "\"]}";
+        mockMvc.perform(updateRequest(postUuid.toString()).content(body).header("X-Account-Id", UUID.randomUUID()))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(postImageLinkPort);
+        mockMvc.perform(updateRequest(postUuid.toString()).content(body).header("X-Account-Id", authorUuid))
+                .andExpect(status().isOk());
+        verify(postImageLinkPort).replace(postUuid, List.of(mediaId), authorUuid);
+        mockMvc.perform(updateRequest(postUuid.toString()).content("{\"mediaIds\":[]}").header("X-Account-Id", authorUuid))
+                .andExpect(status().isOk());
+        verify(postImageLinkPort).replace(postUuid, List.of(), authorUuid);
+        doThrow(new PostImageLinkException()).when(postImageLinkPort).replace(postUuid, List.of(), authorUuid);
+        mockMvc.perform(updateRequest(postUuid.toString()).content("{\"title\":\"저장된 제목\",\"mediaIds\":[]}")
+                        .header("X-Account-Id", authorUuid))
+                .andExpect(status().isBadGateway());
+        mockMvc.perform(get("/api/posts/{postUuid}", postUuid))
+                .andExpect(jsonPath("$.data.title").value("저장된 제목"));
     }
 
     private MockHttpServletRequestBuilder updateRequest(String postUuid) {

@@ -31,9 +31,9 @@ public class PostDomain {
         return new PostDomain(postUuid, boardUuid, categoryUuid, authorUuid, title, content, now());
     }
 
-    public static void validateUpdate(String title, String content) {
-        if (title == null && content == null) {
-            throw new IllegalArgumentException("수정할 제목이나 본문을 입력해 주세요.");
+    public static void validateUpdate(String title, String content, boolean includesPhotos) {
+        if (title == null && content == null && !includesPhotos) {
+            throw new IllegalArgumentException("수정할 제목, 본문 또는 사진 목록을 입력해 주세요.");
         }
         if (title != null) {
             validateTitle(title);

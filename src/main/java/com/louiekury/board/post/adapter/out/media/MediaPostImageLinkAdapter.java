@@ -10,7 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +36,16 @@ public class MediaPostImageLinkAdapter implements PostImageLinkPort {
 
     @Override
     public void link(UUID postId, UUID mediaId, UUID uploaderId) {
+        send(postId, "POST", "{\"mediaId\":\"" + mediaId + "\",\"uploaderId\":\"" + uploaderId + "\"}");
+    }
+
+    @Override
+    public void replace(UUID postId, List<UUID> mediaIds, UUID uploaderId) {
+        String ids = mediaIds.stream().map((UUID id) -> "\"" + id + "\"").collect(Collectors.joining(","));
+        send(postId, "PUT", "{\"uploaderId\":\"" + uploaderId + "\",\"mediaIds\":[" + ids + "]}");
+    }
+
+    private void send(UUID postId, String method, String body) {
         if (serviceUrl.isBlank() || secret.length < 32) {
             throw new PostImageLinkException();
         }
@@ -41,8 +53,7 @@ public class MediaPostImageLinkAdapter implements PostImageLinkPort {
                 .timeout(Duration.ofSeconds(3))
                 .header("Content-Type", "application/json")
                 .header("X-Internal-Token", token())
-                .POST(HttpRequest.BodyPublishers.ofString(
-                        "{\"mediaId\":\"" + mediaId + "\",\"uploaderId\":\"" + uploaderId + "\"}"))
+                .method(method, HttpRequest.BodyPublishers.ofString(body))
                 .build();
         try {
             HttpResponse<Void> response = client.send(request, HttpResponse.BodyHandlers.discarding());

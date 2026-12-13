@@ -66,6 +66,26 @@ done
 - 외부 네트워크를 차단한 Kafka 3.9.1에서 원본과 DLT를 각각 3파티션으로 생성했습니다. 임시 Board 계정으로 원본에 쓴 `qa-event`를 임시 알림 계정으로 읽고 DLT에 쓴 뒤 동일한 본문을 확인했습니다. 실제 알림 애플리케이션과 운영 ACL은 별도 검증이 필요합니다.
 - MockMvc 요청부터 Kafka 수신까지 99·100개 즉시 경로와 101개 배치 경로의 키와 본문을 확인했습니다. 중복·취소·롤백, 재등록 시 새 ID, 전송 실패 후 재시도, 100개 경계 동시 요청도 검증했습니다.
 
+### dev 발행 전 누적분 확인
+
+공유 DB에서 게시글 좋아요만 집계합니다. 가장 오래된 발생 시각은 UTC 기준입니다.
+
+```sql
+SELECT COUNT(*) AS pending_count, MIN(occurred_at) AS oldest_utc
+FROM outbox
+WHERE event_type = 'board.post-like.confirmed' AND published_at IS NULL;
+```
+
+현재 발행기는 시각 제한 없이 미발행 건을 모두 보냅니다. 일부만 알리기로 했다면 소비자가 합의한 시각 이전 이벤트를 제외할 수 있는지 먼저 확인합니다.
+
+## 게시글 사진 수정과 삭제
+
+Board 배포 전에 Board DB에 [첨부 해제 작업 테이블](post-attachment-cleanup.sql)을 생성합니다. Media는 내부 토큰으로 `PUT /api/internal/posts/{postUuid}/attachments`를 받아야 합니다. 본문은 `uploaderId`와 순서가 있는 `mediaIds`입니다. Media와 기존 `post-attachments:link` 권한 사용을 확인한 후 배포합니다. Media는 전체 목록을 검증한 뒤 연결을 교체하고, 삭제된 글에는 빈 목록의 반복 요청을 허용하며 뒤늦은 사진 추가를 막아야 합니다.
+
+게시글 PATCH에서 `mediaIds`를 생략하면 사진을 유지하고, 빈 배열은 전체 연결 해제입니다. 사진만 바꿀 수 있으며 중복 없이 최대 5개를 전달합니다. 글 저장 후 Media 호출이 실패하면 Board는 502를 반환합니다. 화면은 사진 목록을 다시 조회해 반영 여부를 확인할 수 있습니다.
+
+게시글 DELETE는 소프트 삭제와 해제 작업을 함께 커밋합니다. 작업자는 빈 목록을 보내고 성공한 작업을 지웁니다. 실패하면 1분 후부터 다시 시도합니다.
+
 ## 배포 확인
 
 Actions 에서 개발 PC 배포 또는 운영 EC2 배포가 성공했는지 확인합니다. 실패 로그에는 비어 있는 키 이름만 나오고 값은 나오지 않습니다.

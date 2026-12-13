@@ -8,6 +8,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
@@ -18,9 +19,11 @@ class MediaPostImageLinkAdapterTest {
     void sendsBoardTokenAndAttachment() throws Exception {
         AtomicReference<String> token = new AtomicReference<>();
         AtomicReference<String> body = new AtomicReference<>();
+        AtomicReference<String> method = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/internal/posts/", exchange -> {
             token.set(exchange.getRequestHeaders().getFirst("X-Internal-Token"));
+            method.set(exchange.getRequestMethod());
             body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
@@ -40,6 +43,13 @@ class MediaPostImageLinkAdapterTest {
             assertThat(payload).contains("\"sub\":\"board-service\"");
             assertThat(payload).contains("\"scope\":\"post-attachments:link\"");
             assertThat(payload).doesNotContain("accountId");
+            MediaPostImageLinkAdapter mediaPostImageLinkAdapter = new MediaPostImageLinkAdapter(
+                    "http://127.0.0.1:" + server.getAddress().getPort(), secret);
+            mediaPostImageLinkAdapter.replace(postId, List.of(mediaId), uploaderId);
+            assertThat(method.get()).isEqualTo("PUT");
+            assertThat(body.get()).isEqualTo("{\"uploaderId\":\"" + uploaderId + "\",\"mediaIds\":[\"" + mediaId + "\"]}");
+            mediaPostImageLinkAdapter.replace(postId, List.of(), uploaderId);
+            assertThat(body.get()).endsWith("\"mediaIds\":[]}");
         } finally {
             server.stop(0);
         }

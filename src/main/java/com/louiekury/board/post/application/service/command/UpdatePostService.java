@@ -5,6 +5,11 @@ import com.louiekury.board.post.application.port.in.dto.PostResponseDto;
 import com.louiekury.board.post.application.port.in.dto.UpdatePostRequestDto;
 import com.louiekury.board.post.application.port.out.PostRepositoryPort;
 import com.louiekury.board.post.domain.model.PostDomain;
+import com.louiekury.board.post.application.port.out.PostImageLinkPort;
+import com.louiekury.board.post.domain.exception.PostImageLinkException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -12,13 +17,28 @@ public class UpdatePostService implements UpdatePostUseCase {
 
     private final PostRepositoryPort postRepositoryPort;
 
-    public UpdatePostService(PostRepositoryPort postRepositoryPort) {
+    private final PostImageLinkPort postImageLinkPort;
+
+    public UpdatePostService(PostRepositoryPort postRepositoryPort, PostImageLinkPort postImageLinkPort) {
+        this.postImageLinkPort = postImageLinkPort;
         this.postRepositoryPort = postRepositoryPort;
     }
 
     @Override
     public PostResponseDto updatePost(String postUuid, UpdatePostRequestDto updatePostRequestDto, String authorUuid) {
-        PostDomain.validateUpdate(updatePostRequestDto.getTitle(), updatePostRequestDto.getContent());
-        return postRepositoryPort.update(postUuid, authorUuid, updatePostRequestDto);
+        List<UUID> mediaIds = updatePostRequestDto.getMediaIds();
+        PostDomain.validateUpdate(updatePostRequestDto.getTitle(), updatePostRequestDto.getContent(), mediaIds != null);
+        if (mediaIds != null && new HashSet<>(mediaIds).size() != mediaIds.size()) {
+            throw new IllegalArgumentException("사진 ID가 중복되었습니다.");
+        }
+        PostResponseDto postResponseDto = postRepositoryPort.update(postUuid, authorUuid, updatePostRequestDto);
+        if (mediaIds != null) {
+            try {
+                postImageLinkPort.replace(UUID.fromString(postUuid), mediaIds, UUID.fromString(authorUuid));
+            } catch (PostImageLinkException postImageLinkException) {
+                throw new PostImageLinkException("게시글은 저장됐지만 사진 변경 결과를 확인하지 못했습니다.", postImageLinkException);
+            }
+        }
+        return postResponseDto;
     }
 }
