@@ -3,6 +3,7 @@ package com.louiekury.board.post.adapter.in.web.vo;
 import com.louiekury.board.common.UuidFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -27,5 +28,5 @@ public class CreatePostRequestVo {
     private String content;
 
     @Size(max = 5)
-    private List<@Pattern(regexp = UuidFormat.REGEX) String> mediaIds;
+    private List<@NotNull @Pattern(regexp = UuidFormat.REGEX) String> mediaIds;
 }
