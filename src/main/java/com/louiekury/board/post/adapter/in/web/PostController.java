@@ -8,14 +8,17 @@ import com.louiekury.board.post.adapter.in.web.vo.CreatePostResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.GetPostDetailResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.GetPostsRequestVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostDetailResponseVo;
+import com.louiekury.board.post.adapter.in.web.vo.PostLikeResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostPageResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.UpdatePostRequestVo;
 import com.louiekury.board.post.application.port.in.command.CreatePostUseCase;
 import com.louiekury.board.post.application.port.in.command.DeletePostUseCase;
+import com.louiekury.board.post.application.port.in.command.RequestPostLikeUseCase;
 import com.louiekury.board.post.application.port.in.command.UpdatePostUseCase;
 import com.louiekury.board.post.application.port.in.dto.CreatePostRequestDto;
 import com.louiekury.board.post.application.port.in.dto.CreatePostResponseDto;
 import com.louiekury.board.post.application.port.in.dto.GetPostsRequestDto;
+import com.louiekury.board.post.application.port.in.dto.PostLikeRequestDto;
 import com.louiekury.board.post.application.port.in.dto.PostResponseDto;
 import com.louiekury.board.post.application.port.in.query.GetPostUseCase;
 import com.louiekury.board.post.application.port.in.query.GetPostsUseCase;
@@ -36,6 +39,7 @@ import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -58,16 +62,18 @@ public class PostController {
     private final DeletePostUseCase deletePostUseCase;
     private final GetPostsUseCase getPostsUseCase;
     private final GetPostUseCase getPostUseCase;
+    private final RequestPostLikeUseCase requestPostLikeUseCase;
     private final PostVoMapper postVoMapper;
 
     public PostController(CreatePostUseCase createPostUseCase, UpdatePostUseCase updatePostUseCase,
                           DeletePostUseCase deletePostUseCase, GetPostsUseCase getPostsUseCase,
-                          GetPostUseCase getPostUseCase, PostVoMapper postVoMapper) {
+                          GetPostUseCase getPostUseCase, RequestPostLikeUseCase requestPostLikeUseCase, PostVoMapper postVoMapper) {
         this.createPostUseCase = createPostUseCase;
         this.updatePostUseCase = updatePostUseCase;
         this.deletePostUseCase = deletePostUseCase;
         this.getPostsUseCase = getPostsUseCase;
         this.getPostUseCase = getPostUseCase;
+        this.requestPostLikeUseCase = requestPostLikeUseCase;
         this.postVoMapper = postVoMapper;
     }
 
@@ -327,45 +333,31 @@ public class PostController {
         }
     }
 
-    /*
-     * TODO(신규) 좋아요 등록 · PUT /posts/{postUuid}/like
-     *
-     * 요청
-     * PUT /board-service/api/posts/{postUuid}/like
-     * 경로  postUuid: UUID (필수)
-     * 헤더  Authorization: Bearer <String> (필수)
-     * 헤더  Idempotency-Key: UUID (필수, 등록 동작마다 새 키를 생성하고 재시도 시 재사용)
-     * 본문  없음
-     *
-     * 목표 응답
-     * HTTP/1.1 202 Accepted
-     * {
-     *   "data": {
-     *     "requestUuid": "UUID",
-     *     "requestedLiked": true
-     *   }
-     * }
-     * requestUuid는 요청 키와 같고 requestedLiked는 Boolean 고정값 true다. Kafka 기록 확인 실패 시 503이며 같은 키로 재시도한다.
-     */
+    @PutMapping("/{postUuid}/like")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "게시글 좋아요 등록", description = "현재 좋아요가 100개 이하면 즉시 반영하고, 101개부터 Kafka 배치로 반영합니다.")
+    public BaseResponseEntity<PostLikeResponseVo> likePost(
+            @PathVariable @Pattern(regexp = UuidFormat.REGEX) String postUuid,
+            @Parameter(hidden = true) @RequestHeader(ACCOUNT_HEADER) UUID accountUuid,
+            @RequestHeader("Idempotency-Key") @Pattern(regexp = UuidFormat.REGEX) String requestUuid) {
+        return requestPostLike(postUuid, accountUuid, requestUuid, true);
+    }
 
-    /*
-     * TODO(신규) 좋아요 취소 · DELETE /posts/{postUuid}/like
-     *
-     * 요청
-     * DELETE /board-service/api/posts/{postUuid}/like
-     * 경로  postUuid: UUID (필수)
-     * 헤더  Authorization: Bearer <String> (필수)
-     * 헤더  Idempotency-Key: UUID (필수, 취소 동작마다 새 키를 생성하고 재시도 시 재사용)
-     * 본문  없음
-     *
-     * 목표 응답
-     * HTTP/1.1 202 Accepted
-     * {
-     *   "data": {
-     *     "requestUuid": "UUID",
-     *     "requestedLiked": false
-     *   }
-     * }
-     * requestUuid는 요청 키와 같고 requestedLiked는 Boolean 고정값 false다. Kafka 기록 확인 실패 시 503이며 같은 키로 재시도한다.
-     */
+    @DeleteMapping("/{postUuid}/like")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "게시글 좋아요 취소", description = "등록과 같은 기준으로 회원의 좋아요와 개수를 반영합니다.")
+    public BaseResponseEntity<PostLikeResponseVo> unlikePost(
+            @PathVariable @Pattern(regexp = UuidFormat.REGEX) String postUuid,
+            @Parameter(hidden = true) @RequestHeader(ACCOUNT_HEADER) UUID accountUuid,
+            @RequestHeader("Idempotency-Key") @Pattern(regexp = UuidFormat.REGEX) String requestUuid) {
+        return requestPostLike(postUuid, accountUuid, requestUuid, false);
+    }
+
+    private BaseResponseEntity<PostLikeResponseVo> requestPostLike(String postUuid, UUID accountUuid, String requestUuid,
+                                                                   boolean requestedLiked) {
+        PostLikeRequestDto postLikeRequestDto = postVoMapper.toPostLikeRequestDto(postUuid, accountUuid, requestUuid, requestedLiked);
+        requestPostLikeUseCase.request(postLikeRequestDto);
+        return new BaseResponseEntity<>(HttpStatus.ACCEPTED.value(), "좋아요 요청을 접수했습니다.",
+                postVoMapper.toPostLikeResponseVo(postLikeRequestDto));
+    }
 }

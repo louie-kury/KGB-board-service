@@ -8,12 +8,14 @@ import com.louiekury.board.post.adapter.in.web.vo.GetPostDetailResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.GetPostSummaryResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.GetPostsRequestVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostDetailResponseVo;
+import com.louiekury.board.post.adapter.in.web.vo.PostLikeResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostPageResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostSummaryResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.UpdatePostRequestVo;
 import com.louiekury.board.post.application.port.in.dto.CreatePostRequestDto;
 import com.louiekury.board.post.application.port.in.dto.CreatePostResponseDto;
 import com.louiekury.board.post.application.port.in.dto.GetPostsRequestDto;
+import com.louiekury.board.post.application.port.in.dto.PostLikeRequestDto;
 import com.louiekury.board.post.application.port.in.dto.PostResponseDto;
 import com.louiekury.board.post.application.port.in.dto.UpdatePostRequestDto;
 import java.util.List;
@@ -23,6 +25,14 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class PostVoMapper {
+
+    public PostLikeRequestDto toPostLikeRequestDto(String postUuid, UUID actorUuid, String requestUuid, boolean requestedLiked) {
+        return new PostLikeRequestDto(UUID.fromString(postUuid), actorUuid, UUID.fromString(requestUuid), requestedLiked);
+    }
+
+    public PostLikeResponseVo toPostLikeResponseVo(PostLikeRequestDto postLikeRequestDto) {
+        return new PostLikeResponseVo(postLikeRequestDto.getRequestUuid(), postLikeRequestDto.isRequestedLiked());
+    }
 
     public CreatePostRequestDto toCreatePostDto(CreatePostRequestVo createPostRequestVo, UUID accountUuid) {
         String categoryUuid = createPostRequestVo.getCategoryUuid();
