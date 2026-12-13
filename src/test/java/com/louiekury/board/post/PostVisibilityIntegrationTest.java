@@ -158,12 +158,27 @@ class PostVisibilityIntegrationTest {
     }
 
     @Test
+    void seededHealthCategoryCanBeUsedForCreationAndFiltering() throws Exception {
+        entityManager.persist(new CategoryEntity("ct000000-0000-4000-8000-000000000001", "건강"));
+        entityManager.flush();
+        entityManager.clear();
+        String categories = mockMvc.perform(get("/api/categories").param("q", "건강"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String categoryUuid = JsonPath.read(categories, "$.data.content[0].categoryUuid");
+        assertCategoryRoundTrip(UUID.fromString(categoryUuid).toString());
+    }
+
+    @Test
     void editingTextKeepsTheSelectedCategoryInDetailAndFilteredList() throws Exception {
-        String boardUuid = UUID.randomUUID().toString();
         String categoryUuid = UUID.randomUUID().toString();
+        entityManager.persist(new CategoryEntity(categoryUuid, "qa-category"));
+        assertCategoryRoundTrip(categoryUuid);
+    }
+
+    private void assertCategoryRoundTrip(String categoryUuid) throws Exception {
+        String boardUuid = UUID.randomUUID().toString();
         String authorUuid = UUID.randomUUID().toString();
         entityManager.persist(new BoardEntity(boardUuid, "qa-board"));
-        entityManager.persist(new CategoryEntity(categoryUuid, "qa-category"));
         entityManager.flush();
 
         String responseBody = mockMvc.perform(post("/api/posts").header("X-Account-Id", authorUuid)

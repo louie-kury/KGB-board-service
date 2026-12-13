@@ -1,6 +1,8 @@
 package com.louiekury.board.post.adapter.out.mysql.entity;
 
+import com.louiekury.board.category.adapter.out.mysql.CategoryUuidConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,6 +34,7 @@ public class PostEntity {
     private String boardUuid;
 
     @Column(name = "category_uuid", length = 36, columnDefinition = "CHAR(36)")
+    @Convert(converter = CategoryUuidConverter.class)
     private String categoryUuid;
 
     @Column(name = "author_uuid", nullable = false, length = 36, columnDefinition = "CHAR(36)")
