@@ -12,6 +12,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UpdatePostService implements UpdatePostUseCase {
@@ -29,6 +30,7 @@ public class UpdatePostService implements UpdatePostUseCase {
     }
 
     @Override
+    @Transactional(noRollbackFor = PostImageLinkException.class)
     public PostResponseDto updatePost(String postUuid, UpdatePostRequestDto updatePostRequestDto, String authorUuid) {
         List<UUID> mediaIds = updatePostRequestDto.getMediaIds();
         PostDomain.validateUpdate(updatePostRequestDto.getTitle(), updatePostRequestDto.getContent(), mediaIds != null);
@@ -36,7 +38,21 @@ public class UpdatePostService implements UpdatePostUseCase {
             throw new IllegalArgumentException("사진 ID가 중복되었습니다.");
         }
         if (mediaIds != null && !replacementEnabled) {
-            throw new PostImageLinkException("미디어 서비스에서 사진 교체를 아직 지원하지 않습니다.", null);
+            if (mediaIds.isEmpty() || mediaIds.size() > 5) {
+                throw new PostImageLinkException("사진 추가만 지원합니다.", null);
+            }
+            UUID postId = UUID.fromString(postUuid);
+            UUID uploaderId = UUID.fromString(authorUuid);
+            postRepositoryPort.lockForImageAttachment(postUuid, authorUuid);
+            List<UUID> linked = List.copyOf(postImageLinkPort.findLinkedMediaIds(postId));
+            // Only a matching prefix can be extended safely with single-image POSTs.
+            if (linked.size() > mediaIds.size() || !mediaIds.subList(0, linked.size()).equals(linked)) {
+                throw new PostImageLinkException("기존 사진이 변경되었거나 교체를 지원하지 않습니다.", null);
+            }
+            for (UUID mediaId : mediaIds.subList(linked.size(), mediaIds.size())) {
+                postImageLinkPort.link(postId, mediaId, uploaderId);
+            }
+            return postRepositoryPort.update(postUuid, authorUuid, updatePostRequestDto);
         }
         PostResponseDto postResponseDto = postRepositoryPort.update(postUuid, authorUuid, updatePostRequestDto);
         if (mediaIds != null) {

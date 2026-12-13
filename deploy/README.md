@@ -80,7 +80,7 @@ WHERE event_type = 'board.post-like.confirmed' AND published_at IS NULL;
 
 ## 게시글 사진 수정과 삭제
 
-기본값은 사진 교체 비활성입니다. 이때 사진 변경 요청은 저장 전에 502로 거절하고 기존 글 삭제는 해제 작업을 생성하지 않습니다. 비활성 기간에 삭제된 글은 자동 소급 처리되지 않습니다. 아래 준비를 마친 환경에서 GitHub Environment 변수 `MEDIA_REPLACEMENT_ENABLED`를 `true`로 바꾸고 재배포합니다.
+기본값은 사진 교체 비활성입니다. 기존 사진 순서를 유지한 추가는 단건 POST로 처리합니다. 일부만 연결되면 새로고침 후 누락된 사진을 다시 추가하세요. 교체·삭제·순서 변경 요청은 저장 전에 502로 거절하고 기존 글 삭제는 해제 작업을 생성하지 않습니다. 비활성 기간에 삭제된 글은 자동 소급 처리되지 않습니다. 아래 준비를 마친 환경에서 GitHub Environment 변수 `MEDIA_REPLACEMENT_ENABLED`를 `true`로 바꾸고 재배포합니다.
 
 활성화 전에 Board DB에 [첨부 해제 작업 테이블](post-attachment-cleanup.sql)을 생성합니다. Media는 내부 토큰으로 `PUT /api/internal/posts/{postUuid}/attachments`를 받아야 합니다. 본문은 `uploaderId`와 순서가 있는 `mediaIds`입니다. Media와 기존 `post-attachments:link` 권한 사용을 확인한 후 배포합니다. Media는 전체 목록을 검증한 뒤 연결을 교체하고, 삭제된 글에는 빈 목록의 반복 요청을 허용하며 뒤늦은 사진 추가를 막아야 합니다.
 

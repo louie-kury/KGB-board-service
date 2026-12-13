@@ -11,7 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
-import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -53,7 +53,7 @@ public class MediaPostImageLinkAdapter implements PostImageLinkPort {
             if (!items.isArray()) {
                 throw new PostImageLinkException();
             }
-            Set<UUID> mediaIdSet = new HashSet<>();
+            Set<UUID> mediaIdSet = new LinkedHashSet<>();
             for (JsonNode item : items) {
                 if (!postId.toString().equalsIgnoreCase(item.path("targetUuid").asString())) {
                     throw new PostImageLinkException();
