@@ -33,6 +33,25 @@ class MemberNicknameMysqlIntegrationTest {
     @Autowired private MemberNicknameKafkaListener memberNicknameKafkaListener;
 
     @Test
+    void savesPhotoAndIgnoresOlderUpdatesAfterReloadingFromMysql() {
+        String memberUuid = UUID.randomUUID().toString();
+        String profileMediaId = UUID.randomUUID().toString();
+        String snapshot = """
+                {"eventId":"%s","eventType":"member.profile.updated","aggregateUuid":"%s",
+                 "occurredAt":"2026-12-10T04:40:19.%sZ","payload":{"nickname":"쿠리","profileMediaId":%s}}
+                """;
+        memberNicknameKafkaListener.handleMemberNickname(snapshot.formatted(
+                UUID.randomUUID(), memberUuid, "530", "\"" + profileMediaId + "\""));
+        memberNicknameKafkaListener.handleMemberNickname(snapshot.formatted(
+                UUID.randomUUID(), memberUuid, "529", "null"));
+        assertThat(memberNicknameRepository.findById(memberUuid).orElseThrow().getProfileMediaId())
+                .isEqualTo(profileMediaId);
+        memberNicknameKafkaListener.handleMemberNickname(snapshot.formatted(
+                UUID.randomUUID(), memberUuid, "531", "null"));
+        assertThat(memberNicknameRepository.findById(memberUuid).orElseThrow().getProfileMediaId()).isNull();
+    }
+
+    @Test
     void nicknameWriteTimeoutRollsBackReceiptAndAllowsSameEventToBeRetried() {
         String memberUuid = UUID.randomUUID().toString();
         String eventId = UUID.randomUUID().toString();

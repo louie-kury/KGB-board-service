@@ -14,6 +14,7 @@ public class PostResponseDto {
     private final String categoryName;
     private final String authorUuid;
     private final String nickname;
+    private final String profileMediaId;
     private final String title;
     private final String content;
     private final long viewCount;

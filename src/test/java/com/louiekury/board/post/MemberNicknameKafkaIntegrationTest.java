@@ -4,6 +4,7 @@ import com.louiekury.board.post.adapter.in.kafka.MemberNicknameKafkaListener;
 import com.louiekury.board.post.adapter.out.mysql.entity.MemberNicknameEntity;
 import com.louiekury.board.post.adapter.out.mysql.repository.MemberNicknameRepository;
 import com.louiekury.board.post.application.port.in.command.UpdateMemberNicknameUseCase;
+import jakarta.persistence.EntityManager;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -14,6 +15,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -49,6 +51,12 @@ class MemberNicknameKafkaIntegrationTest {
     @Autowired
     private MemberNicknameKafkaListener memberNicknameKafkaListener;
 
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private EntityManager entityManager;
+
     @Test
     void rejectsNicknameEventWithoutMemberUuid() {
         assertThatThrownBy(() -> memberNicknameKafkaListener.handleMemberNickname("""
@@ -73,13 +81,67 @@ class MemberNicknameKafkaIntegrationTest {
         send(memberUuid, created);
         send(memberUuid, updated);
         send(memberUuid, """
-                {"eventType":"member.profile.withdrawn","payload":{}}
+                {"eventType":"member.profile.unknown","payload":{}}
                 """);
         // The marker is on the same partition, so all preceding deliveries have finished.
         send(existingMemberUuid, event("updated", existingMemberUuid, "민호"));
         awaitNickname(existingMemberUuid, "민호");
         assertThat(memberNicknameRepository.findById(memberUuid))
                 .map(MemberNicknameEntity::getNickname).contains("최종값");
+    }
+
+    @Test
+    void backfillsPhotoForOldReceiptAndHandlesReplacementDeletionAndWithdrawal() throws Exception {
+        String memberUuid = UUID.randomUUID().toString();
+        String markerUuid = UUID.randomUUID().toString();
+        String eventId = UUID.randomUUID().toString();
+        String firstMediaId = UUID.randomUUID().toString();
+        String nextMediaId = UUID.randomUUID().toString();
+        memberNicknameRepository.save(new MemberNicknameEntity(memberUuid, "현재닉네임"));
+        transactionTemplate.executeWithoutResult(transactionStatus -> entityManager.createNativeQuery("""
+                insert into outbox(event_id, event_type, aggregate_uuid, payload, occurred_at, published_at)
+                values (:id, 'board.member.nickname.consumed', :member, JSON_OBJECT(), current_timestamp, current_timestamp)
+                """).setParameter("id", eventId).setParameter("member", memberUuid).executeUpdate());
+
+        String firstEvent = snapshot(eventId, memberUuid, "루이", firstMediaId, 1);
+        send(memberUuid, firstEvent);
+        awaitPhoto(memberUuid, firstMediaId);
+        awaitNickname(memberUuid, "현재닉네임");
+        send(memberUuid, snapshot(UUID.randomUUID().toString(), memberUuid, "쿠리", nextMediaId, 3));
+        send(memberUuid, snapshot(UUID.randomUUID().toString(), memberUuid, "과거", firstMediaId, 2));
+        send(memberUuid, firstEvent);
+        send(markerUuid, event("created", markerUuid, "교체완료"));
+        awaitNickname(markerUuid, "교체완료");
+        awaitPhoto(memberUuid, nextMediaId);
+        awaitNickname(memberUuid, "쿠리");
+
+        send(memberUuid, snapshot(UUID.randomUUID().toString(), memberUuid, "쿠리", null, 4));
+        awaitPhoto(memberUuid, null);
+        send(memberUuid, """
+                {"eventId":"%s","eventType":"member.profile.withdrawn","aggregateUuid":"%s",
+                 "occurredAt":"2026-12-10T04:40:05Z","payload":{}}
+                """.formatted(UUID.randomUUID(), memberUuid));
+        send(memberUuid, snapshot(UUID.randomUUID().toString(), memberUuid, "복원금지", firstMediaId, 6));
+        send(markerUuid, event("updated", markerUuid, "탈퇴완료"));
+        awaitNickname(markerUuid, "탈퇴완료");
+        MemberNicknameEntity memberNicknameEntity = memberNicknameRepository.findById(memberUuid).orElseThrow();
+        assertThat(memberNicknameEntity.isWithdrawn()).isTrue();
+        assertThat(memberNicknameEntity.getProfileMediaId()).isNull();
+        assertThat(memberNicknameEntity.getNickname()).isEqualTo("알 수 없는 사용자");
+    }
+
+    private String snapshot(String eventId, String memberUuid, String nickname, String profileMediaId, int second) {
+        return """
+                {"eventId":"%s","eventType":"member.profile.updated","aggregateUuid":"%s",
+                 "occurredAt":"2026-12-10T04:40:%02dZ","payload":{"nickname":"%s","profileMediaId":%s}}
+                """.formatted(eventId, memberUuid, second, nickname,
+                profileMediaId == null ? "null" : "\"" + profileMediaId + "\"");
+    }
+
+    private void awaitPhoto(String memberUuid, String profileMediaId) {
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
+                assertThat(memberNicknameRepository.findById(memberUuid).orElseThrow().getProfileMediaId())
+                        .isEqualTo(profileMediaId));
     }
 
     @Test
