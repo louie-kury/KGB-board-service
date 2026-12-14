@@ -12,6 +12,7 @@ import com.louiekury.board.post.adapter.in.web.vo.PostDetailResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostLikeResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostPageResponseVo;
 import com.louiekury.board.post.adapter.in.web.vo.PostSummaryResponseVo;
+import com.louiekury.board.post.adapter.in.web.vo.ProfileMediaVo;
 import com.louiekury.board.post.adapter.in.web.vo.UpdatePostRequestVo;
 import com.louiekury.board.post.application.port.in.dto.AttachPostImageRequestDto;
 import com.louiekury.board.post.application.port.in.dto.CreatePostRequestDto;
@@ -99,8 +100,10 @@ public class PostVoMapper {
     }
 
     private PostSummaryResponseVo toSummaryVo(PostResponseDto postResponseDto) {
+        ProfileMediaVo profileMediaVo = postResponseDto.getProfileMediaId() == null ? null
+                : new ProfileMediaVo(UUID.fromString(postResponseDto.getProfileMediaId()));
         AuthorResponseVo authorResponseVo = new AuthorResponseVo(
-                UUID.fromString(postResponseDto.getAuthorUuid()), postResponseDto.getNickname());
+                UUID.fromString(postResponseDto.getAuthorUuid()), postResponseDto.getNickname(), profileMediaVo);
         CategoryResponseVo categoryResponseVo = postResponseDto.getCategoryUuid() == null ? null
                 : new CategoryResponseVo(postResponseDto.getCategoryUuid(), postResponseDto.getCategoryName());
         return new PostSummaryResponseVo(postResponseDto.getPostUuid(), postResponseDto.getBoardUuid(), categoryResponseVo,
