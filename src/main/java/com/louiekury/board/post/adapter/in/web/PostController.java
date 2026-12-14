@@ -114,7 +114,9 @@ public class PostController {
      *         "title": "String",
      *         "author": {
      *           "memberUuid": "UUID",
-     *           "nickname": "String"
+     *           "nickname": "String",
+     *           "profileMedia": { "mediaId": "UUID" },
+     *           "profileImageUrl": "/api/media/{mediaId}"
      *         },
      *         "viewCount": Long,
      *         "likeCount": Long,
@@ -170,7 +172,9 @@ public class PostController {
      *     "title": "String",
      *     "author": {
      *       "memberUuid": "UUID",
-     *       "nickname": "String"
+     *       "nickname": "String",
+     *       "profileMedia": { "mediaId": "UUID" },
+     *       "profileImageUrl": "/api/media/{mediaId}"
      *     },
      *     "viewCount": Long,
      *     "likeCount": Long,
@@ -224,7 +228,9 @@ public class PostController {
      *     "title": "String",
      *     "author": {
      *       "memberUuid": "UUID",
-     *       "nickname": "String"
+     *       "nickname": "String",
+     *       "profileMedia": { "mediaId": "UUID" },
+     *       "profileImageUrl": "/api/media/{mediaId}"
      *     },
      *     "likeCount": 0,
      *     "commentCount": 0,
@@ -278,7 +284,9 @@ public class PostController {
      *     "title": "String",
      *     "author": {
      *       "memberUuid": "UUID",
-     *       "nickname": "String"
+     *       "nickname": "String",
+     *       "profileMedia": { "mediaId": "UUID" },
+     *       "profileImageUrl": "/api/media/{mediaId}"
      *     },
      *     "likeCount": Long,
      *     "commentCount": Long,

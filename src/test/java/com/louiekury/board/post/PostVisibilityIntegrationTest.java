@@ -3,6 +3,7 @@ package com.louiekury.board.post;
 import com.jayway.jsonpath.JsonPath;
 import com.louiekury.board.board.adapter.out.mysql.entity.BoardEntity;
 import com.louiekury.board.category.adapter.out.mysql.entity.CategoryEntity;
+import com.louiekury.board.post.adapter.out.mysql.entity.MemberNicknameEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.PostEntity;
 import com.louiekury.board.post.adapter.out.mysql.entity.PostAttachmentCleanupEntity;
 import com.louiekury.board.post.adapter.out.mysql.PostAttachmentCleanupWorker;
@@ -11,6 +12,7 @@ import com.louiekury.board.post.domain.exception.PostImageLinkException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.util.List;
 import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -62,6 +64,43 @@ class PostVisibilityIntegrationTest {
         mockMvc.perform(post("/api/posts").header("X-Account-Id", UUID.randomUUID())
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void returnsCurrentProfileOnExistingPostsForGuestsAndAuthors() throws Exception {
+        String boardUuid = UUID.randomUUID().toString();
+        String authorUuid = UUID.randomUUID().toString();
+        String postUuid = UUID.randomUUID().toString();
+        String profileMediaId = UUID.randomUUID().toString();
+        LocalDateTime createdAt = LocalDateTime.now();
+        entityManager.persist(new BoardEntity(boardUuid, "profile-" + boardUuid));
+        entityManager.persist(new PostEntity(postUuid, boardUuid, null, authorUuid, "제목", "본문", createdAt));
+        entityManager.persist(new PostEntity(UUID.randomUUID().toString(), boardUuid, null, UUID.randomUUID().toString(),
+                "다른 글", "본문", createdAt.minusMinutes(1)));
+        MemberNicknameEntity memberNicknameEntity = new MemberNicknameEntity(authorUuid, "쿠리");
+        memberNicknameEntity.applyProfile("쿠리", profileMediaId, Instant.EPOCH, false);
+        entityManager.persist(memberNicknameEntity);
+        entityManager.flush();
+
+        mockMvc.perform(get("/api/posts").param("boardUuid", boardUuid).param("sort", "latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content[0].author.memberUuid").value(authorUuid))
+                .andExpect(jsonPath("$.data.content[0].author.nickname").value("쿠리"))
+                .andExpect(jsonPath("$.data.content[0].author.profileMedia.mediaId").value(profileMediaId))
+                .andExpect(jsonPath("$.data.content[0].author.profileImageUrl").value("/api/media/" + profileMediaId))
+                .andExpect(jsonPath("$.data.content[0].author.profileMediaVo").doesNotExist())
+                .andExpect(jsonPath("$.data.content[1].author.profileMedia").value(org.hamcrest.Matchers.nullValue()));
+        mockMvc.perform(get("/api/posts/{postUuid}", postUuid).header("X-Account-Id", authorUuid))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.author.profileMedia.mediaId").value(profileMediaId))
+                .andExpect(jsonPath("$.data.author.profileImageUrl").value("/api/media/" + profileMediaId));
+        memberNicknameEntity.applyProfile("새이름", null, Instant.EPOCH.plusSeconds(1), false);
+        entityManager.flush();
+        mockMvc.perform(get("/api/posts/{postUuid}", postUuid))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.author.nickname").value("새이름"))
+                .andExpect(jsonPath("$.data.author.profileMedia").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.data.author.profileImageUrl").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test

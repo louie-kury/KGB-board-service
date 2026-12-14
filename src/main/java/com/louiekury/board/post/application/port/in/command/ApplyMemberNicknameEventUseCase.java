@@ -1,5 +1,7 @@
 package com.louiekury.board.post.application.port.in.command;
 
+import com.louiekury.board.post.application.port.in.dto.MemberProfileSnapshotDto;
+
 public interface ApplyMemberNicknameEventUseCase {
-    void apply(String eventId, String memberUuid, String nickname);
+    void apply(MemberProfileSnapshotDto memberProfileSnapshotDto);
 }
