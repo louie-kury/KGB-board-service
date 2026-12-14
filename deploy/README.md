@@ -32,6 +32,14 @@ Board 컨테이너는 `deploy/service.yml`에 지정된 `docker` Spring 프로�
 
 배포는 이 저장소의 `deploy/service.yml` 만 사용하고, 네트워크 `louiekury-network` 에 붙습니다. 프로젝트 이름은 `deploy-service` 입니다. 바꾸려면 변수 `COMPOSE_PROJECT_NAME`, `DOCKER_NETWORK` 를 둡니다.
 
+## 작성자 프로필
+
+1. 게시글 서비스와 댓글 서비스 업데이트 전에 MySQL에서 [회원 프로필 열 추가](member-profile.sql)를 실행합니다. `svc_community.member_nickname`에 사진 ID, 발생 시각과 탈퇴 표시를 추가합니다. 기존 닉네임은 유지되며 다시 실행할 수 있습니다.
+2. 게시글 서비스를 먼저 업데이트합니다. `board-member-profile-v1` 그룹이 `member.profile.v1`에 남아 있는 이벤트를 처음부터 읽습니다. 이전 그룹이 닉네임만 반영한 이벤트의 처리 기록은 한 번만 갱신합니다.
+3. 이벤트 반영 후 게시글 목록과 상세의 `author.nickname`, `author.profileMedia.mediaId`, `author.profileImageUrl`을 확인하고 댓글 서비스를 업데이트합니다. `profileImageUrl`은 웹에서 사용하는 `/api/media/{mediaId}` 경로입니다. 사진이 없으면 두 사진 필드가 null입니다.
+
+회원 서비스는 `member.profile.v1`을 `cleanup.policy=compact`로 설정하므로 회원별 최신 이벤트가 남아 있으면 기존 글과 댓글에도 사진이 반영됩니다. 사진을 등록했는데도 동기화 후 사진이 보이지 않으면 해당 회원의 최신 이벤트에 `payload.profileMediaId`가 있는지 확인합니다. 이벤트가 누락됐다면 회원 서비스에서 최신 공개 프로필을 다시 발행해 보충합니다. 탈퇴 이벤트는 프로필을 지우며 이후 같은 UUID의 이벤트로 복원하지 않습니다.
+
 ## 게시글 좋아요
 
 Board는 현재 좋아요가 101개 이상인 게시글의 등록·취소 요청을 `community.post.like.v1` 토픽으로 보냅니다. 기존 Kafka 클러스터에는 배포 전에 다음 명령으로 토픽을 준비합니다.

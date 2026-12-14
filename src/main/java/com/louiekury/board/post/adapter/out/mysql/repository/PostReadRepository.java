@@ -16,6 +16,7 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
     String FIELDS = """
             select p.uuid as postUuid, p.boardUuid as boardUuid, c.uuid as categoryUuid, c.name as categoryName,
                    p.authorUuid as authorUuid, coalesce(n.nickname, '알 수 없는 사용자') as nickname,
+                   n.profileMediaId as profileMediaId,
                    p.title as title, p.createdAt as createdAt, p.updatedAt as updatedAt,
                    p.viewCount as viewCount, p.likeCount as likeCount,
                    (select count(cmt) from PostCommentEntity cmt
@@ -28,7 +29,7 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
     String JOINS = """
              from PostEntity p
              left join CategoryEntity c on c.uuid = p.categoryUuid
-             left join MemberNicknameEntity n on n.memberUuid = p.authorUuid
+             left join MemberNicknameEntity n on n.memberUuid = p.authorUuid and n.withdrawn = false
             """;
     String PUBLIC_POST = "p.deletedAt is null";
     String BOARD_FILTER = " where " + PUBLIC_POST + """
@@ -58,6 +59,7 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
         String getCategoryName();
         String getAuthorUuid();
         String getNickname();
+        String getProfileMediaId();
         String getTitle();
         String getContent();
         long getViewCount();
@@ -70,7 +72,8 @@ public interface PostReadRepository extends Repository<PostEntity, Long> {
         default PostResponseDto toResponseDto() {
             return PostResponseDto.builder().postUuid(getPostUuid()).boardUuid(getBoardUuid())
                     .categoryUuid(getCategoryUuid()).categoryName(getCategoryName())
-                    .authorUuid(getAuthorUuid()).nickname(getNickname()).title(getTitle()).content(getContent())
+                    .authorUuid(getAuthorUuid()).nickname(getNickname()).profileMediaId(getProfileMediaId())
+                    .title(getTitle()).content(getContent())
                     .viewCount(getViewCount()).likeCount(getLikeCount())
                     .commentCount(getCommentCount()).likedByMe(getLikedByMe())
                     .createdAt(timestamp(getCreatedAt())).updatedAt(timestamp(getUpdatedAt())).build();
